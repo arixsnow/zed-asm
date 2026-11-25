@@ -58,13 +58,13 @@ function macroArgumentList(ctx, $, item, joined) {
     return choice(seq(first, rest), seq(',', choice(first, $._missing_operand), rest));
 }
 
-function cppArguments($, marker, argument) {
-    const slot = optional(choice(field('argument', argument), $._missing_operand));
+function cppArguments($, marker, argument, first = argument) {
+    const slot = (rule) => optional(choice(field('argument', rule), $._missing_operand));
     return seq(
         marker,
         '(',
-        slot,
-        repeat(seq(',', slot)),
+        slot(first),
+        repeat(seq(',', slot(argument))),
         choice(alias($._call_close, ')'), $._unclosed_call),
     );
 }
@@ -343,7 +343,10 @@ module.exports = (ctx) => {
                     field('function', alias($._macro_name, $.identifier)),
                     field('arguments', alias($._mnemonic_arguments, $.argument_list)),
                 ),
-            _mnemonic_arguments: ($) => cppArguments($, $._call_mnemonic, $._cpp_argument),
+            _mnemonic_arguments: ($) =>
+                cppArguments($, $._call_mnemonic, $._cpp_argument, $._wrapped_argument),
+            _wrapped_argument: ($) =>
+                choice(alias($._wrapped_mnemonic, $.mnemonic), $._cpp_argument),
             _call_instruction: ($) =>
                 seq(
                     field('mnemonic', alias($._mnemonic_macro_call, $.macro_call)),

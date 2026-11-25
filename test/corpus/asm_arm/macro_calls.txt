@@ -256,14 +256,39 @@ W(mov) x0, #1
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (identifier)))
+        argument: (mnemonic)))
     operand: (immediate
       value: (integer)))
   (instruction
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (identifier)))
+        argument: (mnemonic)))
     operand: (register)
     operand: (immediate
       value: (integer))))
+
+================================================================================
+A # after a blank inside a C macro call argument is an immediate
+================================================================================
+
+ARM(	svc	#0x123456	)
+THUMB(	bkpt	#0xab	)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (immediate
+          value: (integer)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (immediate
+          value: (integer))))))

@@ -7436,6 +7436,10 @@
     },
     {
       "type": "SYMBOL",
+      "name": "_wrapped_mnemonic"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_percent_call"
     },
     {

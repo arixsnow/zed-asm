@@ -287,6 +287,7 @@ enum TokenType {
     CALL_NEWLINE,
     CALL_RESET,
     CALL_MNEMONIC,
+    WRAPPED_MNEMONIC,
     PERCENT_CALL,
     PROBE_AT,
     CALL_GAP,
@@ -2880,6 +2881,7 @@ static bool arm_word_fits(const bool *valid)
 static bool operand_word_fits(const bool *valid, const struct Scanner *scanner)
 {
     return valid[SUFFIX_RELOCATION_NAME]
+        || valid[WRAPPED_MNEMONIC]
         || register_fits(valid, scanner)
         || arm_register_fits(valid)
         || system_register_fits(valid)
@@ -2992,6 +2994,7 @@ enum WordFollow {
     FOLLOW_OPERAND,
     FOLLOW_SHIFT_AMOUNT,
     FOLLOW_REGISTER_INDEX,
+    FOLLOW_ARGUMENT_END,
 };
 
 struct OperandWord {
@@ -3076,6 +3079,11 @@ static bool operand_role(const bool *valid, const struct Scanner *scanner,
 {
     const struct WordRole *entry = NULL;
 
+    if (valid[WRAPPED_MNEMONIC]
+        && !word->called
+        && instruction_role(word->text, word->entry) != NULL) {
+        return take_role(role, WRAPPED_MNEMONIC, NULL, FOLLOW_ARGUMENT_END);
+    }
     if (valid[SUFFIX_RELOCATION_NAME] && is_suffix_relocation(word->entry, word->cases)) {
         return take_role(role, SUFFIX_RELOCATION_NAME, NULL, FOLLOW_NOTHING);
     }
@@ -3103,6 +3111,11 @@ static bool operand_role(const bool *valid, const struct Scanner *scanner,
     return false;
 }
 
+static bool argument_ends(TSLexer *lexer)
+{
+    return advance_blanks(lexer, NULL) && (lexer->lookahead == ',' || lexer->lookahead == ')');
+}
+
 static bool finish_operand_word(TSLexer *lexer, const struct OperandRole *role)
 {
     switch (role->follow) {
@@ -3123,6 +3136,11 @@ static bool finish_operand_word(TSLexer *lexer, const struct OperandRole *role)
             break;
         case FOLLOW_REGISTER_INDEX:
             return finish_register(lexer, role->entry);
+        case FOLLOW_ARGUMENT_END:
+            if (!argument_ends(lexer)) {
+                return false;
+            }
+            break;
         default:
             break;
     }
@@ -4592,6 +4610,9 @@ static bool starts_group_item(TSLexer *lexer, const struct Scanner *scanner)
     if (first == '$' && ASM_DARWIN_ARGUMENTS) {
         advance(lexer);
         return is_digit(lexer->lookahead);
+    }
+    if (first == '#') {
+        return separates_operand(first);
     }
     return starts_item(first, scanner);
 }

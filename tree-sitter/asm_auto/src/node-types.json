@@ -255,6 +255,10 @@
             "named": true
           },
           {
+            "type": "mnemonic",
+            "named": true
+          },
+          {
             "type": "numeric_label",
             "named": true
           },

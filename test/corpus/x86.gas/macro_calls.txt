@@ -508,7 +508,7 @@ __ASM_SIZE(push,) %__ASM_REG(dx)
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (identifier)))
+        argument: (mnemonic)))
     operand: (register
       (macro_call
         function: (identifier)

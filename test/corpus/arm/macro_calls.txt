@@ -1,0 +1,55 @@
+================================================================================
+An instruction word alone in the first argument of a call that is the mnemonic is a mnemonic
+================================================================================
+
+W(ldr) x3, [x1, #-4]!
+TUSER(ldrb) x3, [x1]
+W(foo) x0
+W(add x0) x1
+W(F(x)) x0
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (instruction
+    mnemonic: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (mnemonic)))
+    operand: (register)
+    operand: (memory_operand
+      operand: (register)
+      operand: (immediate
+        value: (unary_expression
+          argument: (integer)))))
+  (instruction
+    mnemonic: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (mnemonic)))
+    operand: (register)
+    operand: (memory_operand
+      operand: (register)))
+  (instruction
+    mnemonic: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (identifier)))
+    operand: (register))
+  (instruction
+    mnemonic: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (argument
+          (identifier)
+          (register))))
+    operand: (register))
+  (instruction
+    mnemonic: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (macro_call
+          function: (identifier)
+          arguments: (argument_list
+            argument: (identifier)))))
+    operand: (register)))

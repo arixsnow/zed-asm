@@ -159,6 +159,7 @@ const EXTERNALS = [
     '_call_newline',
     '_call_reset',
     '_call_mnemonic',
+    '_wrapped_mnemonic',
     '_percent_call',
     '_probe_at',
     '_call_gap',

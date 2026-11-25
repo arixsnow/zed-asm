@@ -3138,7 +3138,7 @@
                   "name": "argument",
                   "content": {
                     "type": "SYMBOL",
-                    "name": "_cpp_argument"
+                    "name": "_wrapped_argument"
                   }
                 },
                 {
@@ -3206,6 +3206,24 @@
               "name": "_unclosed_call"
             }
           ]
+        }
+      ]
+    },
+    "_wrapped_argument": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_wrapped_mnemonic"
+          },
+          "named": true,
+          "value": "mnemonic"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_cpp_argument"
         }
       ]
     },
@@ -9994,6 +10012,10 @@
     {
       "type": "SYMBOL",
       "name": "_call_mnemonic"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_wrapped_mnemonic"
     },
     {
       "type": "SYMBOL",
