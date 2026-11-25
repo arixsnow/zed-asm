@@ -1,1 +1,4 @@
 *
+!tools/wasm-bench/Cargo.toml
+!tools/wasm-bench/Cargo.lock
+!tools/wasm-bench/src

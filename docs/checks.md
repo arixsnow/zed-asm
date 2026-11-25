@@ -28,6 +28,14 @@ spaces. Only test data keeps hard tabs, and `.editorconfig` tells editors the sa
 | clang-format | the C by `.clang-format`, with 100 columns, a function's brace on its own line, a line break before a binary operator, one `&&` or `\|\|` operand per line once a condition breaks, and aligned macros                           |
 | oxlint       | every correctness rule of its eslint, typescript, unicorn, oxc and import plugins, and the further rules in `.oxlintrc.json`, among them `curly`, `eqeqeq` and `import/extensions` (the file extension in every relative import) |
 | `tsc`        | every TypeScript file in `scripts/` and `test/` with `strict`, the unused-name, switch-fallthrough and `override` checks, and the type packages (`skipLibCheck` off)                                                             |
+| clang-tidy   | the C with every `bugprone`, `cert`, `clang-analyzer`, `concurrency`, `misc`, `performance`, `portability` and `readability` check as an error, except the two below                                                             |
+
+In C, `==`, `<`, `&&`, `||` and `!` yield `int`, so `readability-implicit-bool-conversion`
+would flag every boolean expression the scanner returns or stores as `bool`.
+`clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling` flags every `memcpy` by name
+and asks for `memcpy_s` from C11 Annex K, which glibc, musl and wasi-libc do not provide. The
+scanner reads `valid[]` 8 bytes at a time with `memcpy`, and the other analyzer checks and
+`bun run sanitize` still check its bounds.
 
 clang-format 23 is the first to read the per-operator `BreakBinaryOperations` setting. In oxlint a
 disable comment that hides nothing is an error. dprint keeps Markdown line breaks as written, and a
@@ -58,6 +66,7 @@ unit test enforces the width ([Repository rules](#repository-rules)).
 | `bun run budgets`         | measures each grammar's parse cost with callgrind and writes it to `test/budgets.json` with the states and parser size, not a check                                                                                                                                                                                                                                |
 | `bun run check:budgets`   | measures the baseline tree at DIR and this tree in the same image and fails on any cost change `test/budgets.json` does not declare (`bun run check:budgets DIR`)                                                                                                                                                                                                  |
 | `bun run bench`           | prints parse, edit and query times, states and parser size for every grammar, not a check                                                                                                                                                                                                                                                                          |
+| `bun run bench:wasm`      | compiles each grammar to wasm and times what Zed does with it, the wasmtime compile and the parse and edit of the bench inputs, beside the native library, in the `zed` container                                                                                                                                                                                  |
 | `bun run zed:qa`          | the `docs/qa.md` checks, which `scripts/zed` runs in the container that holds Zed and a display                                                                                                                                                                                                                                                                    |
 | `bun run zed:latency`     | the typing latency report, which `scripts/zed --latency` runs in the container that holds Zed and a display                                                                                                                                                                                                                                                        |
 | `scripts/zed`             | the `docs/qa.md` checks in the real Zed app, in Podman on a virtual display                                                                                                                                                                                                                                                                                        |
@@ -93,10 +102,12 @@ other, such as `strchr`, fails to load, and Zed opens its files with no language
 `scripts/lib/wasm.ts` reads the import section of each built module and holds that list, and
 `check:c` and `scripts/zed` both refuse a module that imports anything else.
 
-`.clang-tidy` leaves out `clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling`.
-It flags every `memcpy` by name and asks for `memcpy_s` from C11 Annex K, which glibc, musl and
-wasi-libc do not provide. The scanner reads `valid[]` 8 bytes at a time with `memcpy`. The other
-analyzer checks and `bun run sanitize` still check its bounds.
+`bun run bench:wasm` runs `tools/wasm-bench`, a Rust program built in the `zed` image. It uses the
+tree-sitter revision and the wasmtime version Zed pins, through tree-sitter's `wasm` feature as Zed
+does. Each compile sample starts a new wasmtime engine with the default configuration, as each Zed
+launch does, and times `WasmStore::load_language`. The parse and edit samples use the inputs of
+`bun run bench`, and the native library of the same revision is timed beside them. The `zed` image
+tag covers the harness sources, and `tools/wasm-bench/Cargo.lock` pins every crate.
 
 ## Examples
 
@@ -276,8 +287,8 @@ The unit tests enforce these rules on every repository file:
 - ASCII only, LF line endings and a final newline
 - hard tabs only in test data
 - prose lines of at most 100 columns in Markdown, tables and fenced code blocks excepted
-- an SPDX license line in the first two lines of every hand-written C, JavaScript, TypeScript, query
-  and shell file. Config and data files carry none.
+- an SPDX license line in the first two lines of every hand-written C, JavaScript, TypeScript,
+  Rust, query and shell file. Config and data files carry none.
 
 ## CI
 

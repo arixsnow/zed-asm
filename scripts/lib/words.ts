@@ -290,19 +290,29 @@ function scopeField(scopes: string[]): string {
     return field[1];
 }
 
+function smallestIndex(largest: number): string {
+    return largest <= LARGEST_SHORT_INDEX ? 'uint16_t' : 'uint32_t';
+}
+
 function indexType(dictionary: Dictionary): string {
     const roles = dictionary.words.reduce((total, word) => total + word.roles.length, 0);
-    return Math.max(roles, dictionary.words.length) <= LARGEST_SHORT_INDEX
-        ? 'uint16_t'
-        : 'uint32_t';
+    return smallestIndex(Math.max(roles, dictionary.words.length));
+}
+
+function characterLiteral(character: string): string {
+    return character === "'" || character === '\\' ? `'\\${character}'` : `'${character}'`;
 }
 
 function section(dictionary: Dictionary): string[] {
     const type = indexType(dictionary);
     const roles: string[] = [];
     const words: string[] = [];
+    const text: string[] = [];
+    let offset = 0;
     for (const word of dictionary.words) {
-        words.push(`    {${word.literal}, ${roles.length}, ${word.roles.length}},`);
+        text.push(`    ${[...word.name].map(characterLiteral).join(', ')}, 0,`);
+        words.push(`    {${offset}, ${roles.length}, ${word.roles.length}},`);
+        offset += word.name.length + 1;
         for (const entry of word.roles) {
             roles.push(
                 `    {${entry.symbol}, KIND_${entry.kind}, SCOPE_${entry.scope}, ${entry.flags}, ${entry.indexes}},`,
@@ -326,13 +336,17 @@ function section(dictionary: Dictionary): string[] {
         '};',
         '',
         'struct WordEntry {',
-        '    const char *name;',
+        `    ${smallestIndex(offset)} name;`,
         `    ${type} first;`,
         '    unsigned char count;',
         '};',
         '',
         'static const struct WordRole WORD_ROLES[] = {',
         ...roles,
+        '};',
+        '',
+        'static const char WORD_TEXT[] = {',
+        ...text,
         '};',
         '',
         'static const struct WordEntry WORDS[] = {',

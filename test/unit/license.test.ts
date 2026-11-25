@@ -9,7 +9,7 @@ import { ROOT } from '../../scripts/lib/files.ts';
 import { generatedMatcher, repositoryFiles } from '../../scripts/lib/repository.ts';
 
 const SPDX = 'SPDX-License-Identifier: MIT';
-const CODE = /\.(c|h|js|cjs|ts|scm)$/;
+const CODE = /\.(c|h|js|cjs|rs|ts|scm)$/;
 
 function isScript(path: string): boolean {
     return readFileSync(join(ROOT, path), 'utf8').startsWith('#!');

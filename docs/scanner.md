@@ -23,13 +23,13 @@ first mode line, open call or end of input.
 
 After an edit, tree-sitter lexes the token after a reused node in the parse state that follows the
 node's reduction, where a fresh parse lexes it in the state before that reduction. The scanner
-returns the same token in both. Its state changes only with the tokens it returns. The open-call
-count says whether a line is inside a C call, and the zero-width `_call_reset` clears a count that
-error recovery left behind ([grammar.md](grammar.md#c-macro-calls)). A call closes with its own
-zero-width token, `_unclosed_call`, apart from the `_unclosed_arguments` of an
-argument group. Joins are crossed before a glued token is decided, and a blank before `/`, `#`,
-`@` or `;` leaves the decision to the reader of that character. `test/grammar/incremental.test.ts`
-checks the result with random edits.
+returns the same token in both, and its state changes only with the tokens it returns. The
+open-call count says whether a line is inside a C call, and the zero-width `_call_reset` clears a
+count that error recovery left behind ([grammar.md](grammar.md#c-macro-calls)). A call closes with
+its own zero-width token, `_unclosed_call`, apart from the `_unclosed_arguments` of an argument
+group. Joins are crossed before a glued token is decided, and a blank before `/`, `#`, `@` or `;`
+leaves the decision to the reader of that character. `test/grammar/incremental.test.ts` checks the
+result with random edits.
 
 ## Comments and separators
 
@@ -305,11 +305,13 @@ appears once, with one role for every table that lists it, in the order `scanner
 earlier role, so a directive both AArch64 and x86 define reads as AArch64's in Assembly.
 
 The dictionary is a minimal perfect hash. Two seeded 32-bit hashes of the word name two vertices of
-a graph, and the values stored at the two add up to the word's index. A lookup costs one hash, two
-reads and one string compare, and the compare also rejects a word that is no keyword. The build
-tries seeds until the graph has no conflict, and checks that every word finds itself. `check:c`
-builds `test/c/words.c` for each language and checks the same in C. Every word finds its own entry,
-and the empty word and each word with a character no word holds find none.
+a graph, and the values stored at the two add up to the word's index. The names sit in one character
+array, and each entry holds the offset of its name, so the dictionary holds no pointer
+([performance.md](performance.md#wasm)). A lookup costs one hash, two reads and one string compare,
+and the compare also rejects a word that is no keyword. The build tries seeds until the graph has no
+conflict, and checks that every word finds itself. `check:c` builds `test/c/words.c` for each
+language and checks the same in C. Every word finds its own entry, and the empty word and each word
+with a character no word holds find none.
 
 ### Sources
 

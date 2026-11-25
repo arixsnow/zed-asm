@@ -20,6 +20,15 @@ RUN dnf -y install --setopt=install_weak_deps=False cargo gcc \
 ARG DPRINT_VERSION=0.63.0
 RUN cargo install --locked dprint --version "${DPRINT_VERSION}" --root /opt/dprint
 
+FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS wasm-bench
+
+RUN dnf -y install --setopt=install_weak_deps=False cargo cmake gcc \
+    && dnf clean all
+
+COPY tools/wasm-bench /opt/wasm-bench
+RUN cargo build --release --locked --manifest-path /opt/wasm-bench/Cargo.toml \
+        --target-dir /opt/wasm-bench/target
+
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS dev
 
 RUN dnf -y install --setopt=install_weak_deps=False \
@@ -99,6 +108,8 @@ RUN dnf -y install --setopt=install_weak_deps=False \
         tar \
         gzip \
     && dnf clean all
+
+COPY --from=wasm-bench /opt/wasm-bench/target/release/wasm-bench /usr/local/bin/wasm-bench
 
 ARG ZED_REFRESH=0
 RUN mkdir /opt/zed \

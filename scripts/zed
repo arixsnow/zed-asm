@@ -4,7 +4,8 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-tag=$(sha256sum "${root}/Containerfile" | cut -c1-12)
+tag=$(find "${root}/Containerfile" "${root}/tools/wasm-bench/Cargo.toml" "${root}/tools/wasm-bench/Cargo.lock" \
+    "${root}/tools/wasm-bench/src" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-12)
 image="localhost/zed-asm-zed:${tag}"
 
 if [ "${1:-}" = --refresh ]; then

@@ -511,6 +511,11 @@ static size_t word_vertex(uint32_t hash)
     return (size_t)(((uint64_t)hash * WORD_SIDE) >> WORD_VERTEX_SHIFT);
 }
 
+static inline const char *word_name(const struct WordEntry *entry)
+{
+    return &WORD_TEXT[entry->name];
+}
+
 static const struct WordEntry *word_entry(const char *word)
 {
     uint32_t first = WORD_FIRST_SEED;
@@ -531,7 +536,7 @@ static const struct WordEntry *word_entry(const char *word)
     if (index >= WORD_COUNT) {
         index -= WORD_COUNT;
     }
-    return strcmp(word, WORDS[index].name) == 0 ? &WORDS[index] : NULL;
+    return strcmp(word, word_name(&WORDS[index])) == 0 ? &WORDS[index] : NULL;
 }
 
 static bool case_fits(unsigned char flags, unsigned char cases)

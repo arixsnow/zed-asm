@@ -29,7 +29,7 @@ int main(void)
         status = failed("the empty word", " has an entry\n");
     }
     while (index < WORD_COUNT) {
-        name = WORDS[index].name;
+        name = word_name(&WORDS[index]);
         if (word_entry(name) != &WORDS[index]) {
             status = failed(name, " is not found at its own entry\n");
         }

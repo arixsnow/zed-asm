@@ -10,19 +10,47 @@ the visible rows only.
 
 | Grammar         | Input    | Parse | Edit | brackets | highlights | indents | injections | outline | overrides | textobjects | States | parser.c (MB) |
 | --------------- | -------- | ----- | ---- | -------- | ---------- | ------- | ---------- | ------- | --------- | ----------- | ------ | ------------- |
-| `asm_auto`      | basics   | 58.5  | 2.1  | 22.3     | 33.7       | 28.0    | 22.2       | 25.8    | 22.7      | 24.1        | 6473   | 6.9           |
-| `asm_auto`      | fixtures | 89.0  | 1.3  | 37.9     | 50.8       | 44.1    | 35.9       | 41.0    | 37.3      | 39.6        | 6473   | 6.9           |
-| `asm_arm`       | basics   | 54.6  | 1.4  | 20.4     | 29.7       | 25.1    | 20.2       | 23.5    | 21.0      | 22.4        | 2823   | 3.0           |
-| `asm_arm`       | fixtures | 92.3  | 1.2  | 40.2     | 53.0       | 46.5    | 38.0       | 42.5    | 39.0      | 41.5        | 2823   | 3.0           |
-| `asm_arm_apple` | basics   | 54.2  | 2.4  | 21.1     | 30.9       | 25.5    | 20.1       | 23.3    | 21.5      | 22.9        | 2730   | 2.9           |
-| `asm_arm_apple` | fixtures | 85.1  | 1.2  | 36.6     | 49.3       | 43.7    | 34.9       | 40.0    | 36.0      | 38.7        | 2730   | 2.9           |
-| `asm_x86_gas`   | basics   | 60.0  | 2.1  | 22.5     | 34.2       | 28.6    | 22.4       | 26.2    | 23.4      | 24.6        | 4150   | 4.4           |
-| `asm_x86_gas`   | fixtures | 86.9  | 1.4  | 37.4     | 49.5       | 42.9    | 35.3       | 40.3    | 36.6      | 38.6        | 4150   | 4.4           |
-| `asm_x86_nasm`  | basics   | 62.8  | 4.4  | 23.1     | 31.6       | 28.2    | -          | 24.7    | 23.1      | 25.3        | 4543   | 6.2           |
-| `asm_x86_nasm`  | fixtures | 93.5  | 2.7  | 40.0     | 52.0       | 47.2    | -          | 42.5    | 38.4      | 42.5        | 4543   | 6.2           |
+| `asm_auto`      | basics   | 57.6  | 2.1  | 21.7     | 33.1       | 27.2    | 21.4       | 25.1    | 22.3      | 24.2        | 6473   | 6.8           |
+| `asm_auto`      | fixtures | 87.2  | 1.3  | 37.8     | 50.7       | 44.2    | 35.8       | 40.5    | 37.5      | 39.3        | 6473   | 6.8           |
+| `asm_arm`       | basics   | 53.6  | 1.4  | 20.0     | 29.4       | 24.7    | 19.9       | 23.1    | 20.6      | 21.8        | 2823   | 2.9           |
+| `asm_arm`       | fixtures | 90.9  | 1.2  | 40.0     | 52.5       | 46.3    | 37.8       | 42.2    | 39.1      | 41.2        | 2823   | 2.9           |
+| `asm_arm_apple` | basics   | 53.6  | 2.4  | 20.5     | 30.6       | 25.0    | 19.9       | 23.1    | 21.0      | 22.4        | 2730   | 2.8           |
+| `asm_arm_apple` | fixtures | 83.3  | 1.2  | 36.8     | 49.0       | 43.5    | 34.7       | 39.5    | 35.7      | 38.6        | 2730   | 2.8           |
+| `asm_x86_gas`   | basics   | 59.6  | 2.1  | 22.3     | 33.9       | 27.8    | 22.1       | 25.9    | 22.7      | 24.4        | 4150   | 4.3           |
+| `asm_x86_gas`   | fixtures | 85.4  | 1.3  | 36.9     | 49.2       | 42.5    | 34.9       | 40.0    | 36.2      | 38.2        | 4150   | 4.3           |
+| `asm_x86_nasm`  | basics   | 62.5  | 4.3  | 22.7     | 31.4       | 28.1    | -          | 24.3    | 22.9      | 25.0        | 4543   | 5.9           |
+| `asm_x86_nasm`  | fixtures | 92.7  | 2.6  | 39.8     | 51.8       | 46.7    | -          | 42.1    | 38.2      | 42.3        | 4543   | 5.9           |
 
 Edit is a one-character edit and its reparse. `check:budgets` holds the parse cost in CI
 ([checks.md](checks.md#budgets)).
+
+## Wasm
+
+Zed runs each grammar as a wasm module. `bun run bench:wasm` ([checks.md](checks.md#zed)) times what
+Zed does with it, at the tree-sitter revision and wasmtime version Zed pins, on the inputs of
+`bun run bench` and a machine with 16 cores. Compile is the wasmtime compile of the module, which
+Zed repeats on every launch when it first opens a file of the language. Parse and edit are
+milliseconds, in wasm and with the native library of the same revision.
+
+| Grammar         | Input    | Module (MB) | Compile | Parse (wasm) | Parse (native) | Ratio | Edit (wasm) | Edit (native) |
+| --------------- | -------- | ----------- | ------- | ------------ | -------------- | ----- | ----------- | ------------- |
+| `asm_auto`      | basics   | 1.45        | 20.4    | 91.1         | 58.0           | 1.57  | 0.03        | 0.02          |
+| `asm_auto`      | fixtures | 1.45        | 20.4    | 128.5        | 90.8           | 1.42  | 0.03        | 0.02          |
+| `asm_arm`       | basics   | 0.61        | 18.2    | 85.5         | 55.4           | 1.54  | 0.03        | 0.02          |
+| `asm_arm`       | fixtures | 0.61        | 18.2    | 135.8        | 97.4           | 1.39  | 0.03        | 0.02          |
+| `asm_arm_apple` | basics   | 0.58        | 18.3    | 83.0         | 55.0           | 1.51  | 0.03        | 0.02          |
+| `asm_arm_apple` | fixtures | 0.58        | 18.3    | 120.0        | 86.8           | 1.38  | 0.03        | 0.02          |
+| `asm_x86_gas`   | basics   | 0.83        | 18.8    | 95.1         | 61.0           | 1.56  | 0.03        | 0.02          |
+| `asm_x86_gas`   | fixtures | 0.83        | 18.8    | 124.8        | 88.2           | 1.41  | 0.03        | 0.02          |
+| `asm_x86_nasm`  | basics   | 0.85        | 16.5    | 94.8         | 64.5           | 1.47  | 0.03        | 0.02          |
+| `asm_x86_nasm`  | fixtures | 0.85        | 16.5    | 137.3        | 96.8           | 1.42  | 0.03        | 0.02          |
+
+Wasm parses at 1.4 to 1.6 times the native time. A module's compile time follows its code. The
+parse tables are data and cost nothing to compile, but every pointer stored in data costs code. A
+position-independent wasm module patches each pointer when it loads, in a function the linker
+writes (`__wasm_apply_data_relocs`). The word dictionaries therefore hold no pointer
+([Rules](#rules)). With a pointer per word, the Assembly module held 279 KB of that function and
+compiled in 125 milliseconds.
 
 ## Edits
 
@@ -34,9 +62,12 @@ statement start takes. An edit lexes the same 2 to 7 tokens whatever the size of
 `test/performance/performance.test.ts` checks at two sizes.
 
 The generator keeps the ambiguity of a `repeat` in the parse table as a second action the runtime
-never takes. The runtime never reuses whole a node reduced beside a second action. After an edit it
-walks a list one element at a time, through the statements outside label blocks, the label blocks
-and the statements of the edited block, at about 0.5 microseconds an element.
+never takes. tree-sitter 0.27, which `bun run bench` uses, never reuses whole a node reduced beside
+a second action. After an edit it walks a list one element at a time, through the statements
+outside label blocks, the label blocks and the statements of the edited block, at about 0.5
+microseconds an element, which the Edit column of [Cost](#cost) shows. tree-sitter reuses such
+nodes since 84cdfbcf and d3f46095 (2026-11-15), and the revision Zed pins has them, so the same
+edit there costs about 0.03 milliseconds ([Wasm](#wasm)).
 
 ## Rules
 
@@ -87,12 +118,15 @@ The scanner rules:
 - It reads a word once and looks it up once in its language's dictionary
   ([scanner.md](scanner.md#generated-tables)). One hash, two reads and one compare give every role
   the word has, and the entry is passed to each check that needs it.
+- The word dictionaries keep every name in one character array, `WORD_TEXT`, and an entry holds
+  the offset of its name. A pointer per word would add a load-time patch per word to each wasm
+  module, about 25,000 in Assembly, and wasmtime compiles that code on every Zed launch.
 - A word is looked up only where a check applies to it. ARM (Apple), which has no suffix relocations
   and no x86 registers, reads no word after a `(`.
 - The statement keywords, the instruction tokens and `_macro_name` are one run of `EXTERNALS`
-  (`STATEMENT_KEYWORDS` in `define-grammar.js`). Whether a statement keyword fits is one read of
-  that run of the valid array, 8 bytes at a time, and whether a token starts a statement is a
-  range compare. A new statement keyword goes in `STATEMENT_KEYWORDS`, and
+  (`STATEMENT_KEYWORDS` in `define-grammar.js`). The scanner reads that run of the valid array 8
+  bytes at a time to learn whether a statement keyword fits, and one range compare tells whether a
+  token starts a statement. A new statement keyword goes in `STATEMENT_KEYWORDS`, and
   `test/unit/define-grammar.test.ts` fails if the scanner's range differs.
 
 ## Limits

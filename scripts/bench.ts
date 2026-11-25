@@ -9,7 +9,7 @@ import { parseTiming, queryTime } from './lib/measure.ts';
 import { usage } from './lib/report.ts';
 import { fixtures } from './verify-fixtures.ts';
 
-const RUNS = 7;
+export const RUNS = 7;
 const TARGET_BYTES = 600_000;
 export const BASICS: Record<string, string> = {
     asm_auto: 'x86-att/basics.s',
@@ -35,13 +35,34 @@ export function benchInputs({ grammar, syntax, archs }: Language, root = ROOT): 
     ];
 }
 
+export interface BenchFile {
+    name: string;
+    file: string;
+    bytes: number;
+    middle: number;
+}
+
+export function writeBenchFiles(language: Language, directory: string): BenchFile[] {
+    mkdirSync(directory, { recursive: true });
+    return benchInputs(language).map(([name, text]) => {
+        const copies = Math.ceil(TARGET_BYTES / text.length);
+        const file = join(directory, `${language.grammar}-${name}.s`);
+        writeFileSync(file, text.repeat(copies));
+        return {
+            name,
+            file,
+            bytes: text.length * copies,
+            middle: Math.floor((copies * (text.split('\n').length - 1)) / 2),
+        };
+    });
+}
+
 function main(args: string[]): number {
     const invalid = usage('bench.ts', args);
     if (invalid !== undefined) {
         return invalid;
     }
     const directory = join(ROOT, '.build', 'bench');
-    mkdirSync(directory, { recursive: true });
     const kinds = [
         ...new Set(
             manifest.languages.flatMap(({ dir }) =>
@@ -61,11 +82,7 @@ function main(args: string[]): number {
         const parser = readFileSync(join(ROOT, 'tree-sitter', grammar, 'src', 'parser.c'), 'utf8');
         const states = /#define STATE_COUNT (\d+)/.exec(parser)?.[1] ?? '?';
         const queries = filesUnder(join(ROOT, 'languages', dir));
-        for (const [name, text] of benchInputs(language)) {
-            const copies = Math.ceil(TARGET_BYTES / text.length);
-            const input = join(directory, `${grammar}-${name}.s`);
-            writeFileSync(input, text.repeat(copies));
-            const middle = Math.floor((copies * (text.split('\n').length - 1)) / 2);
+        for (const { name, file: input, bytes, middle } of writeBenchFiles(language, directory)) {
             const { parse, edit } = parseTiming(grammar, input, {
                 runs: RUNS,
                 edits: [`${middle},0 0  `],
@@ -77,7 +94,7 @@ function main(args: string[]): number {
                     : '-'
             );
             console.log(
-                `${grammar.padEnd(14)}${name.padEnd(9)}${column(text.length * copies, 8)}` +
+                `${grammar.padEnd(14)}${name.padEnd(9)}${column(bytes, 8)}` +
                     `${column(parse.toFixed(1), 7)}${column(edit?.toFixed(1) ?? '-', 6)}` +
                     `${
                         times.map((time, index) => column(time, kinds[index].length + 2)).join('')
