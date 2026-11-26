@@ -236,7 +236,7 @@ Each missing piece and each open construct has its own closing token ([scanner.m
 constants and strings end at the closing quote or the line end, unless the line ends in a join,
 which continues them.
 
-Three tests cover this:
+Four tests cover this:
 
 1. `test/grammar/typing.test.ts` types every prefix of every fixture line, with and without the
    final newline, and of every corpus example. Every other line must parse as before, except these:
@@ -257,6 +257,10 @@ Three tests cover this:
    reads from tree-sitter's debug log the parse states before any error recovery. For every
    printable character followed by `a` or `=`, the scanner must close exactly when no token those
    states accept can start the text, and with the token that site uses.
+4. `test/grammar/typing.test.ts` also types every pair of printable characters after an item of
+   each argument list, glued and after a blank. The lists are a macro call, a quoted argument, a
+   parenthesized group, a C macro call, an `.irp` value, a default, an ARM shift and an x86
+   register. Each parse must finish within 5 seconds.
 
 ## Assemblers
 
@@ -379,17 +383,51 @@ An ARM shift joins its amount (`lsl #2`), also across a kept blank in a macro li
 the ones the assemblers take with an amount (`lsl lsr asr ror asl msl` and the extends `uxtb` to
 `sxtx`). Alone they are symbols.
 
-Neither assembler splits an argument inside parentheses. Parentheses that hold no expression are an
-`argument_list`, split at commas and at blanks before a character that starts an operand and cannot
-continue the one before. C macro call arguments follow their own rules ([C macro
-calls](#c-macro-calls)).
+A balanced `( )`, `[ ]` or `{ }` keeps its blanks and commas in one argument, as clang reads it. GNU
+as ends an argument at every comma, also inside brackets, and a macro that takes such text joins the
+pieces with a `:vararg` parameter (`.macro store, rd, rx:vararg`, then `store \rd, [\rx, #4]`).
+Parentheses that hold no expression are an `argument_list`, split at commas and at blanks before a
+character that starts an operand and cannot continue the one before. C macro call arguments follow
+their own rules ([C macro calls](#c-macro-calls)).
+
+A `[ ]` that starts a macro argument value keeps its blanks too. In x86 (GAS) AT&T mode it is an
+`argument_list` split like parentheses, glued to the text before it (`m a[1]`, `m [a b]`), and in
+Intel mode a memory operand. In ARM and Assembly it is a `memory_operand` whose elements may hold
+joined values (`m [a b]`). An instruction's memory operand takes commas only, and
+`ldr x0, [x1 x2]` is an error, as in GNU as. The scanner marks such a `[` with the zero-width
+`_bracketed_argument`.
+
+Text glued to an argument continues it, as in GNU as. `m a~b`, `m a"b"c`, `m 'abc` and, in ARM,
+`m x0#1` each hold one `argument` of the joined values. A glued operator continues the expression
+(`m a-b`), and a glued `#` after a shift word is its amount (`lsl#2`). A glued `(`, `[`, `{` or `\`
+continues the item before it as a call, an index (`m .b[15]`), a decorator or a concatenation. In
+x86 (GAS) AT&T mode, where nothing takes an index, a glued `[` starts a bracket group (`m a[1]`).
+Inside a C macro call or a parenthesized group, glued text starts the next item
+(`ARM(svc#0x123456)`). After a closing token before the start of an item, the scanner writes no
+glued join until its next token.
+
+In ARM and ARM (Apple) a colon joins too, glued or after a blank (`m a:b`, `m a :b`). In x86 (GAS)
+and Assembly a colon after a register is a segment override (`m %fs:8`), and `m a:b` is an error.
+
+An argument that starts with a quote ends at the closing quote. What follows starts the next
+argument, glued or after a blank, an operator too. `m "a"b` and `m "a" -1` hold two arguments and
+`m a "b"c` holds three. A keyword value and a default end the same way, so `m a="x"b="y"` holds two
+keyword arguments and `.macro m p="x"q` declares two parameters. The scanner marks such a quote with
+the zero-width `_quoted_argument`. In ARM (Apple) only a comma ends an argument, as in Apple's clang
+(`m "a"b` is one argument).
 
 Limits:
 
-- A kept blank separates after `)`, after `]` and `}` in x86 (GAS), and after a character constant.
-  GNU as drops it there (`m 4(%rsp) 8(%rsp)` is one argument in GNU as).
-- An operator is never an item of its own. `m 1 - 2` in x86 is three arguments in GNU as.
-- A shift passed to a plain parameter is two arguments in GNU as (`asr`, `r3`).
+- A kept blank separates after `)`, after `]` and `}` in x86 (GAS), and after a character constant,
+  where GNU as drops it (`m 4(%rsp) 8(%rsp)` is one argument in GNU as). GNU as decides by the
+  character before the blank, which the scanner cannot read.
+- An operator is never an item of its own. GNU as counts `-` and `*` as symbol characters on x86
+  and reads `m 1 - 2` as three arguments. The character before a blank decides this too.
+- A shift joins its amount whatever the parameter. GNU as reads `asr r3` as two arguments for a
+  plain parameter and as one for a `:vararg` parameter, and the call does not show which it is.
+- A glued `(`, `[`, `{` or `\` starts no new value, except `[` in x86 (GAS) AT&T mode. `m 1(2)` in
+  ARM and `m "a"(1)` in ARM (Apple) are errors, and GNU as and Apple's clang read each as one
+  argument. A new value there would make the tree after an edit differ from a fresh parse.
 
 ### Alternate macro mode
 

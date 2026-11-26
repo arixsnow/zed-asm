@@ -211,6 +211,227 @@ add_sh r2, r2, r4, asr r3
     body: (body)))
 
 ================================================================================
+Text glued to a macro argument continues it, as GNU as reads ARM
+================================================================================
+
+m a~b
+m a"b"c
+m 'abc
+m don't, x
+m (a)b
+m x0#1
+m .b[15]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (unary_expression
+          argument: (identifier)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (string)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (char)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (char))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (parenthesized_expression
+          (identifier))
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (register)
+        (immediate
+          value: (integer)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (indexed_register
+        register: (identifier)
+        index: (integer)))))
+
+================================================================================
+An argument that starts with a quote ends at its closing quote, as GNU as reads it
+================================================================================
+
+m "a"b
+m "a" -1
+m "a"(1)
+m a "b"c
+m a="x"b="y"
+.macro m p="x"q
+.endm
+.irp v, "a"b
+.endr
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (unary_expression
+        argument: (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (parenthesized_expression
+        (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (string)
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (keyword_argument
+        name: (identifier)
+        value: (string))
+      argument: (keyword_argument
+        name: (identifier)
+        value: (string))))
+  (macro_definition
+    name: (identifier)
+    parameter: (parameter
+      name: (identifier)
+      default: (string))
+    parameter: (parameter
+      name: (identifier))
+    body: (body))
+  (repeat_block
+    parameter: (identifier)
+    value: (string)
+    value: (identifier)
+    body: (body)))
+
+================================================================================
+A memory operand in a macro argument may join blank-separated elements
+================================================================================
+
+m [a b]
+m [a~b]
+m [x0, #8]!
+m "a"[x0]
+ldr x0, [x1, x2]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (memory_operand
+        operand: (argument
+          (identifier)
+          (identifier)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (memory_operand
+        operand: (argument
+          (identifier)
+          (unary_expression
+            argument: (identifier))))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (memory_operand
+        operand: (register)
+        operand: (immediate
+          value: (integer)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (memory_operand
+        operand: (register))))
+  (instruction
+    mnemonic: (mnemonic)
+    operand: (register)
+    operand: (memory_operand
+      operand: (register)
+      operand: (register))))
+
+================================================================================
+A glued colon joins a macro argument, and a blank before it is dropped
+================================================================================
+
+m a:b
+m a :b
+m a:lo12:sym
+m x0, :lo12:sym
+.irp v a :b
+.endr
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (register)
+      argument: (relocation
+        specifier: (identifier)
+        value: (identifier))))
+  (repeat_block
+    parameter: (identifier)
+    value: (argument
+      (identifier)
+      (identifier))
+    body: (body)))
+
+================================================================================
 MRI aliases of else, endif, irp and irpc open and close blocks
 ================================================================================
 

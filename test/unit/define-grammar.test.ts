@@ -108,6 +108,16 @@ test('the scanner reads statement keywords, instruction tokens and the macro nam
     );
 });
 
+test('the scanner reads the closing tokens as one range, in their order of priority', () => {
+    assert.deepStrictEqual(
+        SCANNER_TOKENS.slice(
+            scannerIndex('FIRST_CLOSING_TOKEN'),
+            scannerIndex('LAST_CLOSING_TOKEN') + 1,
+        ),
+        defineGrammar.CLOSING_TOKENS.map(scannerName),
+    );
+});
+
 test('modules contribute rules only to the languages that include them', () => {
     const expectations: Record<string, { present: string[]; absent: string[] }> = {
         asm_auto: { present: ['shift', 'indirect', 'directive'], absent: [] },

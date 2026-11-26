@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 const { ROLES } = require('../roles.js');
-const { operandStep } = require('../syntax/gas.js');
+const { joinedValues, operandStep } = require('../syntax/gas.js');
 
 const DOLLAR_LABELS = ['AUTO', 'ARM'];
 const POSITIONAL_MACRO_ARGUMENTS = ['ARM_APPLE'];
@@ -79,6 +79,17 @@ function roleRules(role) {
             separated($, roleStep(role, index + 1, $), roleMissing(role, index + 1, $));
     }
     return rules;
+}
+
+function memoryOperand($, open, element) {
+    return prec.right(seq(
+        open,
+        choice(field('operand', element), $._missing_element),
+        optional(field('alignment', $.alignment)),
+        repeat(seq(',', choice(field('operand', element), $._missing_element))),
+        choice(']', $._unclosed_bracket),
+        optional(alias($._writeback_bang, '!')),
+    ));
 }
 
 module.exports = (ctx) => {
@@ -159,17 +170,12 @@ module.exports = (ctx) => {
                     alias($._bracket_colon, ':'),
                     field('end', $._expression),
                 ),
-            memory_operand: ($) =>
-                prec.right(seq(
-                    '[',
-                    choice(field('operand', $._memory_element), $._missing_element),
-                    optional(field('alignment', $.alignment)),
-                    repeat(
-                        seq(',', choice(field('operand', $._memory_element), $._missing_element)),
-                    ),
-                    choice(']', $._unclosed_bracket),
-                    optional(alias($._writeback_bang, '!')),
-                )),
+            memory_operand: ($) => memoryOperand($, '[', $._memory_element),
+            _call_memory: ($) =>
+                memoryOperand($, seq($._bracketed_argument, '['), $._call_memory_element),
+            _call_memory_element: ($) =>
+                choice($._memory_element, alias($._joined_memory_elements, $.argument)),
+            _joined_memory_elements: ($) => joinedValues(ctx, $, $._memory_element),
             _memory_element: ($) =>
                 choice(
                     alias($._arm_register, $.register),
@@ -377,6 +383,7 @@ module.exports = (ctx) => {
             _immediate_value: [($) => $._expression, ($) => alias($._dot_float, $.float)],
             _value: [($) => $.immediate],
             _call_item: [($) => alias($._register_value_range, $.register_range)],
+            _bracket_value: [($) => alias($._call_memory, $.memory_operand)],
             ...(positionalArguments
                 ? { _glue_head: [($) => alias($._darwin_argument, $.macro_argument)] }
                 : {}),

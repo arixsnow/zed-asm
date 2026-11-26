@@ -101,6 +101,202 @@ m a "b"
       argument: (string))))
 
 ================================================================================
+Text glued to a macro argument continues it, as GNU as reads x86
+================================================================================
+
+m a~b
+m a"b"c
+m 'abc
+m don't, x
+m (a)b
+m a%b
+m %zmm0{%k1}
+m x0#1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (unary_expression
+          argument: (identifier)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (string)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (char)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (char))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (parenthesized_expression
+          (identifier))
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (decorated_operand
+        operand: (register)
+        decorator: (decorator))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)))
+  (line_comment))
+
+================================================================================
+An argument that starts with a quote ends at its closing quote, as GNU as reads it
+================================================================================
+
+m "a"b
+m "a" -1
+m "a"(1)
+m a "b"c
+m a="x"b="y"
+.macro m p="x"q
+.endm
+.irp v, "a"b
+.endr
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (unary_expression
+        argument: (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (parenthesized_expression
+        (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (string)
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (keyword_argument
+        name: (identifier)
+        value: (string))
+      argument: (keyword_argument
+        name: (identifier)
+        value: (string))))
+  (macro_definition
+    name: (identifier)
+    parameter: (parameter
+      name: (identifier)
+      default: (string))
+    parameter: (parameter
+      name: (identifier))
+    body: (body))
+  (repeat_block
+    parameter: (identifier)
+    value: (string)
+    value: (identifier)
+    body: (body)))
+
+================================================================================
+Brackets in a macro argument are one group in AT&T mode and a memory operand in Intel mode
+================================================================================
+
+m a[1]
+m [1]
+m [a b]
+m [a, b]
+m a [b]
+m "a"[1]
+.intel_syntax noprefix
+m a[1]
+.att_syntax
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (argument_list
+          argument: (integer)))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        argument: (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        argument: (identifier)
+        argument: (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        argument: (identifier)
+        argument: (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        argument: (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (argument_list
+        argument: (integer))))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (memory_operand
+        displacement: (identifier)
+        address: (integer))))
+  (directive
+    name: (directive_name)))
+
+================================================================================
 A macro on one line
 ================================================================================
 

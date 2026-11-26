@@ -477,6 +477,68 @@ test('any character typed into an open construct keeps its effects on its own li
     assert.deepStrictEqual(failures, []);
 });
 
+const ARGUMENT_CONTEXTS: Record<string, [string, string][]> = {
+    gas: [
+        ['m a', ''],
+        ['m "a"', ''],
+        ['m (a', ')'],
+        ['W(a', ')'],
+        ['.irp v a', '\n.endr'],
+        ['.macro m p=a', '\n.endm'],
+        ['m [a', ']'],
+    ],
+    nasm: [
+        ['m a', ''],
+        ['m (a', ')'],
+    ],
+    arm: [
+        ['m x0, lsl', ''],
+        ['m a:', ''],
+    ],
+    x86: [
+        ['m %eax', ''],
+        ['m a[', ']'],
+    ],
+};
+
+const PAIR_TIMEOUT_MICROSECONDS = 5_000_000;
+
+test('any two characters typed after an argument leave a parse that finishes', () => {
+    const pairs = PRINTABLE.flatMap((first) => PRINTABLE.map((second) => first + second));
+    const failures: string[] = [];
+    for (const language of manifest.languages) {
+        const contexts = [
+            ...ARGUMENT_CONTEXTS[language.syntax],
+            ...(language.syntax === 'gas'
+                ? language.archs.flatMap((arch) => ARGUMENT_CONTEXTS[arch])
+                : []),
+        ];
+        const variants = contexts.flatMap(([prefix, suffix]) =>
+            ['', ' '].map((gap) => ({
+                label: `${prefix}${gap}..${suffix}`,
+                source: pairs.map((pair) => `${prefix}${gap}${pair}${suffix}\n`).join(''),
+            }))
+        );
+        const { output } = parseFiles(
+            language.grammar,
+            'pairs',
+            variants.map(({ source }) => source),
+            ['--quiet', '--time', '--timeout', String(PAIR_TIMEOUT_MICROSECONDS)],
+        );
+        const finished = new Set(
+            [...output.matchAll(/(\d+)\.s\s+Parse:\s+[\d.]+ ms\s+\d+ bytes\/ms/g)].map((
+                [, index],
+            ) => Number(index)),
+        );
+        for (const [index, { label }] of variants.entries()) {
+            if (!finished.has(index)) {
+                failures.push(`${language.grammar}: ${JSON.stringify(label)}`);
+            }
+        }
+    }
+    assert.deepStrictEqual(failures, []);
+});
+
 const OPEN_BLOCKS: Record<string, string> = {
     gas: '.if A\n    .rept 2\n    nop\n    ',
     nasm: 'f:\n    nop\n    ',

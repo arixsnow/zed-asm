@@ -7108,6 +7108,38 @@
     },
     {
       "type": "SYMBOL",
+      "name": "_unclosed_memory"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_bracket"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_index"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_brace"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_address"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_arguments"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unclosed_call"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_missing_operand"
     },
     {
@@ -7149,38 +7181,6 @@
     {
       "type": "SYMBOL",
       "name": "_missing_relocation"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_bracket"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_index"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_brace"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_memory"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_address"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_arguments"
-    },
-    {
-      "type": "SYMBOL",
-      "name": "_unclosed_call"
     },
     {
       "type": "SYMBOL",
@@ -7237,6 +7237,14 @@
     {
       "type": "SYMBOL",
       "name": "_joining_blank"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_quoted_argument"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_bracketed_argument"
     },
     {
       "type": "SYMBOL",

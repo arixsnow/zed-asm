@@ -3,6 +3,7 @@
 const { commaList, operatorToken, precedence } = require('../core.js');
 
 const COMMA_SEPARATED_LISTS = ['ARM_APPLE'];
+const COLON_JOINS = ['ARM', 'ARM_APPLE'];
 const DARWIN_LOCALS = ['ARM_APPLE'];
 const CALL_LISTS = ['AUTO', 'ARM', 'ARM_APPLE'];
 
@@ -27,33 +28,59 @@ function instructionOperands(ctx, $) {
     return seq(operandItem(ctx, $), repeat(operandStep(ctx, $)));
 }
 
-function joinedValues($, value) {
-    return seq(value, repeat1(seq($._joining_blank, choice(value, $._missing_operand))));
+function joinedValues(ctx, $, value) {
+    const joiner = COLON_JOINS.includes(ctx.dialect)
+        ? choice($._joining_blank, ':')
+        : $._joining_blank;
+    return seq(value, repeat1(seq(joiner, choice(value, $._missing_operand))));
 }
 
-function delimited($, item, joined) {
-    return choice(item, alias(joined, $.argument));
+function plainValue($, name, item, joined) {
+    return field(name, choice(item, alias(joined, $.argument)));
+}
+
+function quotedValue($, name) {
+    return seq($._quoted_argument, field(name, $.string));
+}
+
+function delimited(ctx, $, name, item, joined) {
+    const plain = plainValue($, name, item, joined);
+    if (COMMA_SEPARATED_LISTS.includes(ctx.dialect)) {
+        return plain;
+    }
+    return choice(plain, quotedValue($, name));
+}
+
+function argumentRun(ctx, $, name, item, joined) {
+    const plain = plainValue($, name, item, joined);
+    if (COMMA_SEPARATED_LISTS.includes(ctx.dialect)) {
+        return plain;
+    }
+    return choice(plain, seq(repeat1(quotedValue($, name)), optional(plain)));
 }
 
 function listRest(ctx, $, name, item, joined, missing) {
     const separator = COMMA_SEPARATED_LISTS.includes(ctx.dialect) ? ',' : choice(',', $._blank);
-    return repeat(seq(separator, choice(field(name, delimited($, item, joined)), missing)));
+    return repeat(seq(separator, choice(argumentRun(ctx, $, name, item, joined), missing)));
 }
 
-function argumentGroup($, item) {
-    return prec.dynamic(
-        -1,
-        seq(
-            '(',
-            field('argument', item),
-            repeat(seq(choice(',', $._blank), choice(field('argument', item), $._missing_operand))),
-            choice(')', $._unclosed_arguments),
-        ),
+function groupItems($, item) {
+    return seq(
+        field('argument', item),
+        repeat(seq(choice(',', $._blank), choice(field('argument', item), $._missing_operand))),
     );
 }
 
+function argumentGroup($, item) {
+    return prec.dynamic(-1, seq('(', groupItems($, item), choice(')', $._unclosed_arguments)));
+}
+
+function bracketGroup($, item) {
+    return seq($._bracketed_argument, '[', groupItems($, item), choice(']', $._unclosed_bracket));
+}
+
 function macroArgumentList(ctx, $, item, joined) {
-    const first = field('argument', delimited($, item, joined));
+    const first = argumentRun(ctx, $, 'argument', item, joined);
     const rest = listRest(ctx, $, 'argument', item, joined, $._missing_operand);
     return choice(seq(first, rest), seq(',', choice(first, $._missing_operand), rest));
 }
@@ -233,10 +260,7 @@ module.exports = (ctx) => {
                         seq(
                             '=',
                             choice(
-                                field(
-                                    'default',
-                                    delimited($, $._call_value, $._joined_call_values),
-                                ),
+                                delimited(ctx, $, 'default', $._call_value, $._joined_call_values),
                                 $._missing_operand,
                             ),
                         ),
@@ -300,8 +324,9 @@ module.exports = (ctx) => {
                 ),
             argument_list: ($) => cppArguments($, $._call_arguments, $._cpp_argument),
             _call_argument: ($) => choice($._call_value, $.keyword_argument),
-            _call_value: ($) => choice($._call_item, alias($._argument_group, $.argument_list)),
-            _joined_call_values: ($) => joinedValues($, $._call_value),
+            _call_value: ($) =>
+                choice($._call_item, alias($._argument_group, $.argument_list), $._bracket_value),
+            _joined_call_values: ($) => joinedValues(ctx, $, $._call_value),
             _argument_group: ($) => argumentGroup($, $._call_item),
             ...cppRules('', ($) => $._call_item, ($) => $.macro_call),
             _call_label: ($) => seq(field('name', alias($._macro_label, $.macro_call)), ':'),
@@ -469,7 +494,7 @@ module.exports = (ctx) => {
             _glue_head: [($) => $._symbol, ($) => $.macro_argument],
             _keyword_name: [($) => alias($._keyword_word, $.identifier)],
             _keyword_value: [
-                ($) => field('value', delimited($, $._call_value, $._joined_call_values)),
+                ($) => delimited(ctx, $, 'value', $._call_value, $._joined_call_values),
                 ($) => $._missing_operand,
             ],
             _value: [
@@ -513,6 +538,7 @@ module.exports = (ctx) => {
 };
 
 module.exports.argumentGroup = argumentGroup;
+module.exports.bracketGroup = bracketGroup;
 module.exports.cppArguments = cppArguments;
 module.exports.cppRules = cppRules;
 module.exports.joinedValues = joinedValues;

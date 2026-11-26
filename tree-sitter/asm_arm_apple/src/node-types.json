@@ -24,6 +24,10 @@
       "required": false,
       "types": [
         {
+          "type": "alignment",
+          "named": true
+        },
+        {
           "type": "argument_list",
           "named": true
         },
@@ -1887,6 +1891,10 @@
         "types": [
           {
             "type": "alignment",
+            "named": true
+          },
+          {
+            "type": "argument",
             "named": true
           },
           {

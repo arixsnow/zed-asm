@@ -2,6 +2,7 @@
 
 const {
     argumentGroup,
+    bracketGroup,
     cppArguments,
     cppRules,
     joinedValues,
@@ -10,6 +11,7 @@ const {
 const { intelLevels, x86Decorators } = require('./x86.js');
 
 const PREFIX_SEMICOLONS = ['AUTO'];
+const BRACKET_GROUPS = ['X86_GAS'];
 
 function plainList($, first, rest) {
     return seq(
@@ -201,13 +203,19 @@ module.exports = (ctx) => {
             _intel_call_argument: ($) => choice($._intel_call_value, $.keyword_argument),
             _intel_call_value: ($) =>
                 choice($._intel_call_item, alias($._intel_argument_group, $.argument_list)),
-            _joined_intel_values: ($) => joinedValues($, $._intel_call_value),
+            _joined_intel_values: ($) => joinedValues(ctx, $, $._intel_call_value),
+            ...(BRACKET_GROUPS.includes(ctx.dialect)
+                ? { _bracket_group: ($) => bracketGroup($, $._call_item) }
+                : {}),
             _intel_argument_group: ($) => argumentGroup($, $._intel_call_item),
             ...(prefixSemicolons
                 ? { _prefix_instruction: ($) => field('prefix', alias($._prefix_word, $.prefix)) }
                 : {}),
         },
         choices: {
+            ...(BRACKET_GROUPS.includes(ctx.dialect)
+                ? { _bracket_value: [($) => alias($._bracket_group, $.argument_list)] }
+                : {}),
             _x86_register: [
                 ($) => decorates(alias($._percent_name, $.register)),
                 ($) => decorates(alias($._register_call, $.register)),

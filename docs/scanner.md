@@ -8,16 +8,17 @@ compiles and type-checks in all five dialects.
 
 ## State
 
-The scanner state has four values:
+The scanner state has five values:
 
 | Value                                              | Described in                                  |
 | -------------------------------------------------- | --------------------------------------------- |
 | whether the zero-width end-of-input tokens are out | [grammar.md](grammar.md#end-of-file)          |
+| whether a closing token came before an item        | [grammar.md](grammar.md#call-arguments)       |
 | the x86 syntax mode                                | [x86.md](x86.md#syntax-mode)                  |
 | the alternate macro mode                           | [grammar.md](grammar.md#alternate-macro-mode) |
 | the number of open C macro calls                   | [grammar.md](grammar.md#c-macro-calls)        |
 
-The state serializes to zero bytes while all four values are initial, to one byte while no call is
+The state serializes to zero bytes while all five values are initial, to one byte while no call is
 open, and to five bytes while a call is open. Incremental reparsing reuses any subtree before the
 first mode line, open call or end of input.
 
@@ -48,28 +49,32 @@ AArch32, clang 22.1, nasm 3.02 and yasm 1.3.0):
 
 The scanner decides:
 
-|                                                  | Assembly                                                                                                   | ARM          | ARM (Apple)               | x86 (GAS)   | x86 (NASM) |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------ | ------------------------- | ----------- | ---------- |
-| text inside `"..."`                              | string                                                                                                     | string       | string                    | string      | string     |
-| `//`                                             | comment                                                                                                    | comment      | comment                   | comment     | -          |
-| `#` where an immediate fits                      | immediate if a value can start after it, else comment                                                      | immediate    | immediate                 | -           | -          |
-| other `#`                                        | C preprocessor directive at the start of a line, else comment                                              | same         | same                      | same        | -          |
-| `@` glued to a symbol                            | relocation                                                                                                 | relocation   | relocation                | relocation  | -          |
-| `@` glued to a size in a C macro call argument   | probe argument                                                                                             | same         | same                      | same        | -          |
-| `@` plus a letter or digit where an operand fits | symbol type                                                                                                | comment      | -                         | symbol type | -          |
-| other `@`                                        | comment                                                                                                    | comment      | -                         | -           | -          |
-| `;`                                              | separator before a directive or after an x86 prefix, else a comment up to the next `;` a directive follows | separator    | comment                   | separator   | comment    |
-| `;` inside a C macro call                        | separator                                                                                                  | separator    | comment                   | separator   | -          |
-| line comment inside a C macro call               | ends at the end of its argument                                                                            | same         | same                      | same        | -          |
-| `%%`                                             | separator                                                                                                  | -            | separator                 | -           | -          |
-| `1$`, `1$:`                                      | dollar label                                                                                               | dollar label | -                         | -           | -          |
-| `\` or a name right after a name                 | glued piece                                                                                                | same         | same                      | same        | -          |
-| `$0` to `$9`, `$n`                               | -                                                                                                          | -            | positional macro argument | -           | -          |
-| `(` and a relocation name after a blank          | the same operand                                                                                           | same         | -                         | -           | -          |
-| a name after `(` in a relocation suffix          | relocation name                                                                                            | same         | -                         | -           | -          |
-| a name after `:` in a relocation                 | relocation name                                                                                            | same         | -                         | -           | -          |
-| `{` where a decorator or prefix fits             | decorator or pseudo-prefix                                                                                 | -            | -                         | same        | -          |
-| `.req`, `.dn`, `.qn` after a first name          | register alias word                                                                                        | same         | same                      | -           | -          |
+|                                                    | Assembly                                                                                                   | ARM          | ARM (Apple)               | x86 (GAS)        | x86 (NASM) |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------ | ------------------------- | ---------------- | ---------- |
+| text inside `"..."`                                | string                                                                                                     | string       | string                    | string           | string     |
+| `//`                                               | comment                                                                                                    | comment      | comment                   | comment          | -          |
+| `#` where an immediate fits                        | immediate if a value can start after it, else comment                                                      | immediate    | immediate                 | -                | -          |
+| other `#`                                          | C preprocessor directive at the start of a line, else comment                                              | same         | same                      | same             | -          |
+| `@` glued to a symbol                              | relocation                                                                                                 | relocation   | relocation                | relocation       | -          |
+| `@` glued to a size in a C macro call argument     | probe argument                                                                                             | same         | same                      | same             | -          |
+| `@` plus a letter or digit where an operand fits   | symbol type                                                                                                | comment      | -                         | symbol type      | -          |
+| other `@`                                          | comment                                                                                                    | comment      | -                         | -                | -          |
+| `;`                                                | separator before a directive or after an x86 prefix, else a comment up to the next `;` a directive follows | separator    | comment                   | separator        | comment    |
+| `;` inside a C macro call                          | separator                                                                                                  | separator    | comment                   | separator        | -          |
+| line comment inside a C macro call                 | ends at the end of its argument                                                                            | same         | same                      | same             | -          |
+| `%%`                                               | separator                                                                                                  | -            | separator                 | -                | -          |
+| `1$`, `1$:`                                        | dollar label                                                                                               | dollar label | -                         | -                | -          |
+| `\` or a name right after a name                   | glued piece                                                                                                | same         | same                      | same             | -          |
+| a glued value that cannot continue the item before | the same macro argument                                                                                    | same         | same                      | same             | -          |
+| `"` that starts a macro argument                   | that string alone                                                                                          | same         | -                         | same             | -          |
+| `[` that starts a macro argument                   | memory operand                                                                                             | same         | same                      | group            | -          |
+| `:` glued to a value in a macro argument           | segment after a register, else error                                                                       | join         | join                      | same as Assembly | -          |
+| `$0` to `$9`, `$n`                                 | -                                                                                                          | -            | positional macro argument | -                | -          |
+| `(` and a relocation name after a blank            | the same operand                                                                                           | same         | -                         | -                | -          |
+| a name after `(` in a relocation suffix            | relocation name                                                                                            | same         | -                         | -                | -          |
+| a name after `:` in a relocation                   | relocation name                                                                                            | same         | -                         | -                | -          |
+| `{` where a decorator or prefix fits               | decorator or pseudo-prefix                                                                                 | -            | -                         | same             | -          |
+| `.req`, `.dn`, `.qn` after a first name            | register alias word                                                                                        | same         | same                      | -                | -          |
 
 String text is read before any comment rule, so `.asciz "# of args"` is a string in every dialect.
 In ARM (Apple) an `@` that is not a relocation is an error, as for Apple's clang. `;` alone and

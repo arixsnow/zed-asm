@@ -60,6 +60,28 @@ const STATEMENT_KEYWORDS = [
     '_at_word',
 ];
 
+const CLOSING_TOKENS = [
+    '_unclosed_memory',
+    '_unclosed',
+    '_unclosed_bracket',
+    '_unclosed_index',
+    '_unclosed_brace',
+    '_unclosed_address',
+    '_unclosed_arguments',
+    '_unclosed_call',
+    '_missing_operand',
+    '_missing_label_operand',
+    '_missing_argument',
+    '_missing_register_argument',
+    '_missing_register',
+    '_missing_element',
+    '_missing_expression',
+    '_missing_name',
+    '_missing_identifier',
+    '_missing_symbol',
+    '_missing_relocation',
+];
+
 const EXTERNALS = [
     'line_comment',
     '_hash',
@@ -77,25 +99,7 @@ const EXTERNALS = [
     '_header_name',
     '_preproc_condition',
     '_preproc_params_open',
-    '_missing_operand',
-    '_missing_label_operand',
-    '_missing_argument',
-    '_missing_register_argument',
-    '_missing_register',
-    '_missing_element',
-    '_missing_expression',
-    '_missing_name',
-    '_missing_identifier',
-    '_missing_symbol',
-    '_missing_relocation',
-    '_unclosed',
-    '_unclosed_bracket',
-    '_unclosed_index',
-    '_unclosed_brace',
-    '_unclosed_memory',
-    '_unclosed_address',
-    '_unclosed_arguments',
-    '_unclosed_call',
+    ...CLOSING_TOKENS,
     '_global_label_name',
     '_local_label_name',
     '_numeric_label_name',
@@ -110,6 +114,8 @@ const EXTERNALS = [
     '_glued_expansion',
     '_blank',
     '_joining_blank',
+    '_quoted_argument',
+    '_bracketed_argument',
     '_keyword_word',
     '_prefix_word',
     '_prefix_semicolon',
@@ -236,6 +242,7 @@ const INLINED = [
     '_conditional_end',
     '_repeat_end',
     '_glued_piece',
+    '_bracket_value',
 ];
 
 module.exports = function defineGrammar(grammarName, catalog = languages) {
@@ -321,3 +328,4 @@ function unique(alternatives) {
 }
 
 module.exports.STATEMENT_KEYWORDS = STATEMENT_KEYWORDS;
+module.exports.CLOSING_TOKENS = CLOSING_TOKENS;
