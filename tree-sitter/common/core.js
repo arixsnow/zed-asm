@@ -60,6 +60,8 @@ module.exports = (ctx) => ({
 
         _newline: () => /\r?\n/,
 
+        comment_block: ($) => prec.right(repeat1($.comment_line)),
+
         identifier: () => ctx.lexical.identifier,
         _dot_identifier: () => ctx.lexical.dotIdentifier,
 
@@ -138,6 +140,7 @@ module.exports = (ctx) => ({
         _instruction_body: [($) => seq(field('mnemonic', $._mnemonic), optional($._operands))],
         _item: [
             ($) => alias($._local_label, $.label),
+            ($) => $.comment_block,
             ($) => $._newline,
             ($) => $._separator,
             ($) => seq($._line_content, choice($._newline, $._separator, $._end)),
@@ -177,7 +180,7 @@ module.exports = (ctx) => ({
                 ),
         ],
     },
-    extras: [() => /[ \t\f\v\r]/, ($) => $.line_comment],
+    extras: [() => /[ \t\f\v\r]/, ($) => $.line_comment, ($) => $._comment_newline],
 });
 
 module.exports.commaList = commaList;

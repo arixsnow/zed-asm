@@ -51,6 +51,17 @@
       "type": "PATTERN",
       "value": "(?:\\r(?:\\\\\\r?\\n)*\\n|\\n)"
     },
+    "comment_block": {
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "REPEAT1",
+        "content": {
+          "type": "SYMBOL",
+          "name": "comment_line"
+        }
+      }
+    },
     "identifier": {
       "type": "PATTERN",
       "value": "(?:[A-Za-z_@](?:(?:\\\\\\r?\\n)*[A-Za-z0-9_$#@~.?])*|\\?(?:(?:\\\\\\r?\\n)*[A-Za-z0-9_$#@~.?])+|\\$(?:(?:\\\\\\r?\\n)*[A-Za-z_@](?:(?:\\\\\\r?\\n)*[A-Za-z0-9_$#@~.?])*|(?:\\\\\\r?\\n)*\\?(?:(?:\\\\\\r?\\n)*[A-Za-z0-9_$#@~.?])+|(?:\\\\\\r?\\n)*\\$(?:(?:\\\\\\r?\\n)*[A-Za-z0-9_$#@~.?])+))"
@@ -4176,6 +4187,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "comment_block"
+        },
+        {
+          "type": "SYMBOL",
           "name": "_newline"
         },
         {
@@ -7026,6 +7041,10 @@
       "name": "line_comment"
     },
     {
+      "type": "SYMBOL",
+      "name": "_comment_newline"
+    },
+    {
       "type": "PATTERN",
       "value": "\\\\\\r?\\n"
     }
@@ -7045,6 +7064,14 @@
     {
       "type": "SYMBOL",
       "name": "line_comment"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "comment_line"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_comment_newline"
     },
     {
       "type": "SYMBOL",

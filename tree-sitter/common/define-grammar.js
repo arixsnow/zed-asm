@@ -84,6 +84,8 @@ const CLOSING_TOKENS = [
 
 const EXTERNALS = [
     'line_comment',
+    'comment_line',
+    '_comment_newline',
     '_hash',
     '_dollar',
     '_dollar_name',

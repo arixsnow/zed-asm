@@ -8,7 +8,7 @@ import { flatTrees } from '../lib/parse.ts';
 
 const GNU = ['asm_auto', 'asm_arm', 'asm_arm_apple', 'asm_x86_gas'];
 const DIRECTIVE = 'directive: (preproc_directive)';
-const COMMENT = '(source_file (line_comment))';
+const COMMENT = '(source_file (comment_block (comment_line)))';
 
 const FORMS = new Map<string, { rest: string; tree: string }>([
     [

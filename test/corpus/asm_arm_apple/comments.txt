@@ -9,11 +9,13 @@ nop ; trailing
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
+  (comment_block
+    (comment_line))
   (instruction
     mnemonic: (mnemonic))
   (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)))
 
 ================================================================================
 A file with only comments
@@ -26,6 +28,7 @@ A file with only comments
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
+  (comment_block
+    (comment_line)
+    (comment_line))
   (block_comment))

@@ -108,6 +108,23 @@ end of the file as a zero-width terminator, and as the closer of each block stil
 
 The top level and every body are one list of statements and label blocks.
 
+## Comments
+
+A comment that fills its line is a `comment_line`. Consecutive comment lines form one
+`comment_block`, which ends at the end of its last comment. A blank line, a statement or a `/* */`
+comment ends the block. A comment after code or after a label on its line is a `line_comment`, an
+extra that may stand wherever a blank may. So is a `;` comment in Assembly that ends before a `;`
+and a directive.
+
+The scanner returns a comment as a comment line where a statement can start and only blanks precede
+it on its line. The newline after a comment line is the extra `_comment_newline`, which the scanner
+returns from a state bit ([scanner.md](scanner.md#state)). tree-sitter leaves the extras at the end
+of a node outside it, so a block ends at its last comment and the newline after it stays in the
+list around the block. During error recovery every comment is a `line_comment` and every newline
+ends a statement.
+
+`gc` in vim mode selects a block as one node ([editor.md](editor.md#text-objects)).
+
 ## Labels
 
 Local labels are the node `local_identifier`. They are the names each assembler keeps out of the

@@ -9,11 +9,13 @@ nop @ arm32
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
+  (comment_block
+    (comment_line))
   (instruction
     mnemonic: (mnemonic))
   (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)))
 
 ================================================================================
 Semicolon separates statements (GNU as and clang on ELF)
@@ -54,9 +56,10 @@ A file with only comments
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
-  (line_comment)
+  (comment_block
+    (comment_line)
+    (comment_line)
+    (comment_line))
   (block_comment))
 
 ================================================================================
@@ -92,7 +95,8 @@ nop
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
+  (comment_block
+    (comment_line)
+    (comment_line))
   (instruction
     mnemonic: (mnemonic)))

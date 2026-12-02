@@ -5,7 +5,9 @@
     (_)? @function.inside
     .) @function.around
 
-(line_comment)+ @comment.around
+(comment_block) @comment.around
+
+(line_comment) @comment.around
 
 (macro_definition
     body: (_

@@ -52,6 +52,55 @@ writes (`__wasm_apply_data_relocs`). The word dictionaries therefore hold no poi
 ([Rules](#rules)). With a pointer per word, the Assembly module held 279 KB of that function and
 compiled in 125 milliseconds.
 
+## Queries
+
+Zed runs each query on part of the file. `bun run bench:queries` ([checks.md](checks.md#zed)) times
+each query as Zed calls it, with tree-sitter at the revision Zed pins and a match limit of 64, on
+the inputs of `bun run bench`. Highlights and brackets run per chunk of 50 rows, as Zed caches them.
+Indents run on one row inside a 16 KB containing range, as `suggest_autoindents` sets it. Overrides,
+the breadcrumbs' outline query and text objects run at the cursor. Injections run on the range each
+parse changes, here one row. NASM has no injections query. Times are microseconds per call, the
+median with the slowest call in parentheses, each the fastest of seven runs.
+
+| Grammar         | Input    | highlights   | brackets    | indents     | overrides | outline   | textobjects | injections |
+| --------------- | -------- | ------------ | ----------- | ----------- | --------- | --------- | ----------- | ---------- |
+| `asm_auto`      | basics   | 64.3 (66.3)  | 35.6 (36.6) | 5.3 (6.1)   | 2.8 (3.7) | 3.2 (4.2) | 4.8 (8.9)   | 3.1 (3.7)  |
+| `asm_auto`      | fixtures | 74.9 (131.4) | 47.3 (89.2) | 11.4 (28.9) | 2.9 (3.5) | 3.4 (4.2) | 11.3 (26.2) | 3.4 (5.3)  |
+| `asm_arm`       | basics   | 81.5 (84.5)  | 48.4 (50.8) | 5.1 (6.9)   | 2.9 (3.2) | 3.3 (3.6) | 4.7 (7.8)   | 3.3 (4.9)  |
+| `asm_arm`       | fixtures | 76.3 (128.8) | 49.6 (90.0) | 13.8 (28.6) | 2.9 (4.3) | 3.3 (4.8) | 13.0 (25.8) | 3.7 (5.1)  |
+| `asm_arm_apple` | basics   | 76.5 (80.4)  | 43.7 (45.7) | 4.3 (7.6)   | 2.7 (3.8) | 3.1 (4.4) | 3.7 (6.3)   | 2.8 (4.2)  |
+| `asm_arm_apple` | fixtures | 65.6 (107.1) | 41.3 (71.2) | 11.5 (15.3) | 2.9 (5.9) | 3.4 (6.7) | 10.6 (17.4) | 3.6 (6.0)  |
+| `asm_x86_gas`   | basics   | 64.9 (67.0)  | 37.0 (38.1) | 5.3 (6.1)   | 2.9 (3.7) | 3.3 (4.2) | 4.8 (9.1)   | 3.1 (3.8)  |
+| `asm_x86_gas`   | fixtures | 78.0 (107.7) | 51.4 (69.7) | 9.8 (17.9)  | 2.9 (6.0) | 3.4 (6.8) | 8.5 (18.5)  | 3.4 (7.1)  |
+| `asm_x86_nasm`  | basics   | 46.2 (48.6)  | 29.3 (31.5) | 4.1 (4.6)   | 2.7 (3.4) | 3.1 (3.9) | 3.8 (5.7)   | -          |
+| `asm_x86_nasm`  | fixtures | 67.8 (111.2) | 43.8 (75.4) | 16.0 (36.3) | 3.2 (5.2) | 3.6 (6.6) | 14.8 (33.7) | -          |
+
+Each of these calls costs the same at any file length. A comment block is one node
+([grammar.md](grammar.md#comments)), so the comment text object matches one node at the cursor, as
+in Zed's C. The function object walks the statements of the label block at the cursor once.
+
+Three calls cover the whole file. The outline panel runs the outline query over it. Folding the
+function bodies runs the text objects over it, and the vim motions `]m`, `]/` and `]]` run them from
+the cursor to one end of the file with a depth limit. The first parse runs the injections over it,
+and later parses only over the ranges they change. Times are milliseconds per call, the fastest of
+seven runs.
+
+| Grammar         | Input    | `outline/file` | `textobjects/file` | `injections/file` |
+| --------------- | -------- | -------------- | ------------------ | ----------------- |
+| `asm_auto`      | basics   | 23.6           | 21.9               | 20.0              |
+| `asm_auto`      | fixtures | 39.5           | 37.8               | 34.3              |
+| `asm_arm`       | basics   | 21.5           | 20.0               | 18.3              |
+| `asm_arm`       | fixtures | 40.8           | 39.2               | 35.6              |
+| `asm_arm_apple` | basics   | 21.2           | 20.0               | 18.4              |
+| `asm_arm_apple` | fixtures | 37.8           | 36.6               | 32.7              |
+| `asm_x86_gas`   | basics   | 24.8           | 22.6               | 20.7              |
+| `asm_x86_gas`   | fixtures | 38.8           | 36.8               | 33.4              |
+| `asm_x86_nasm`  | basics   | 23.1           | 23.3               | -                 |
+| `asm_x86_nasm`  | fixtures | 40.6           | 40.6               | -                 |
+
+A call over the whole file visits every node of the tree, so its cost follows the number of nodes.
+The fixtures hold more operands per line than the basics, and cost more per KB.
+
 ## Edits
 
 Every function is one `label_block`, which tree-sitter reuses whole after an edit. A label block is
@@ -112,9 +161,10 @@ The scanner rules:
   input stores state.
 - The scanner reads past a line end only across a join, through a `/*` comment, and inside a C macro
   call, where it reads the first character after the line end and its blanks.
-- It asks for the column only where a directive must start its line, for a `#` at a statement start
-  in GNU syntax and a `%` word in NASM, and at a join, to know whether only blanks precede it on its
-  line. It never asks during error recovery.
+- It asks for the column only where a token must start its line, for a `/`, `#`, `@` or `;` at a
+  statement start, a `%` word in NASM, and at a join, to know whether only blanks precede it on its
+  line. It never asks during error recovery. tree-sitter lexes again a token that asked for the
+  column after an edit before it on its line.
 - It reads a word once and looks it up once in its language's dictionary
   ([scanner.md](scanner.md#generated-tables)). One hash, two reads and one compare give every role
   the word has, and the entry is passed to each check that needs it.
@@ -135,9 +185,6 @@ The scanner rules:
 - Error recovery is slower than parsing valid code, 0.4 to 2 MB/s on garbage against about 10 MB/s,
   and stays linear. It is slowest in NASM, whose identifiers may start with `?` or `$` and contain
   `#`, `@`, `~` and `$`, so recovery finds plausible statement starts inside garbage.
-- The `gc` comment object, `(line_comment)+ @comment.around`, costs the square of one uninterrupted
-  run of comment lines, about 2 ms for 1,000 lines and 0.2 s for 10,000, also in the narrow range
-  Zed queries around the cursor. The comment token is per line.
 
 The indents query is linear. Each `body` is one node that a pattern matches alone, and tree-sitter
 keeps no candidate open while it walks the lines inside a block.

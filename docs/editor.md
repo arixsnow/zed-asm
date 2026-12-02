@@ -160,13 +160,15 @@ The outline lists:
 
 Numeric labels stay out, because one name is reused many times. Sections stay out, because compilers
 switch sections inside a function (`-ffunction-sections`, jump tables in `.rodata`). Breadcrumbs
-show the label block around the cursor. The comments right above an item are its annotation.
+show the label block around the cursor. The comment lines right above an item are its annotation,
+and a comment after code is not.
 
 ## Text objects
 
 In vim mode `af` selects a label block, from its label to the next global label, and `if` the
 statements after the label. `ac` and `ic` select a macro and its body, and in NASM also a structure
-or an instance. `gc` selects a comment, with consecutive line comments as one.
+or an instance. `gc` selects a comment. Consecutive comment lines are one block, which a blank line
+or a statement ends, and a comment after code is selected alone.
 
 ## Injections
 

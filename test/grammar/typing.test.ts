@@ -43,8 +43,10 @@ const BLOCK_TYPES = new Set([
     'structure_instance',
 ]);
 const CLAUSE_TYPES = new Set(['elseif_clause', 'else_clause']);
+const LINE_COMMENTS = new Set(['line_comment', 'comment_line']);
 const CONTAINER_TYPES = new Set([
     'label_block',
+    'comment_block',
     'body',
     'unclosed_body',
     'structure_body',
@@ -155,7 +157,7 @@ function joiner(grammar: string, tree: Tree, lines: string[]): (index: number) =
         join.test(lines[index]) &&
         (lexing.commentJoins ||
             !tree.nodes.some((node) =>
-                node.type === 'line_comment' && node.startRow <= index && index <= node.endRow
+                LINE_COMMENTS.has(node.type) && node.startRow <= index && index <= node.endRow
             ));
 }
 

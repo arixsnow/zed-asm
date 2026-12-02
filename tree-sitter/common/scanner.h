@@ -190,6 +190,8 @@ enum SemicolonMode {
 
 enum TokenType {
     LINE_COMMENT,
+    COMMENT_LINE,
+    COMMENT_NEWLINE,
     HASH,
     DOLLAR,
     DOLLAR_NAME,
@@ -409,6 +411,7 @@ enum {
 #define X86_SYNTAX_SHIFT   1U
 #define ALTMACRO_BIT       0x08U
 #define CLOSED_ITEM_BIT    0x10U
+#define COMMENT_LINE_BIT   0x20U
 #define OPEN_CALLS_BYTES   4U
 #define BYTE_BITS          8U
 #define BYTE_MASK          0xFFU
@@ -484,6 +487,7 @@ enum ElementBits {
 struct Scanner {
     bool closed_input;
     bool closed_item;
+    bool comment_line;
     bool altmacro;
     unsigned char x86_syntax;
     uint32_t open_calls;
@@ -794,9 +798,10 @@ static bool skip_gap(TSLexer *lexer, struct Gap *gap)
     return true;
 }
 
-static bool starts_line(TSLexer *lexer, const struct Gap *gap)
+static bool starts_line(TSLexer *lexer, const struct Gap *gap, uint32_t width)
 {
-    return (!gap->joined || gap->empty_before) && lexer->get_column(lexer) == gap->line_blanks + 1;
+    return (!gap->joined || gap->empty_before)
+        && lexer->get_column(lexer) == gap->line_blanks + width;
 }
 
 static inline bool is_alpha(int32_t codepoint)
@@ -1276,7 +1281,12 @@ static bool finish_token(TSLexer *lexer, TSSymbol symbol)
     return true;
 }
 
-static bool line_comment(TSLexer *lexer, const bool *valid)
+static bool finish_comment(TSLexer *lexer, bool line_start)
+{
+    return finish_token(lexer, line_start ? COMMENT_LINE : LINE_COMMENT);
+}
+
+static bool line_comment(TSLexer *lexer, const bool *valid, bool line_start)
 {
     if (!valid[LINE_COMMENT]) {
         return false;
@@ -1284,7 +1294,7 @@ static bool line_comment(TSLexer *lexer, const bool *valid)
     while (!at_line_end(lexer)) {
         advance_comment(lexer);
     }
-    return finish_token(lexer, LINE_COMMENT);
+    return finish_comment(lexer, line_start);
 }
 
 static void consume_escape(TSLexer *lexer)
@@ -1373,9 +1383,9 @@ static __attribute__((cold, noinline)) bool argument_comment(TSLexer *lexer, con
     return finish_token(lexer, LINE_COMMENT);
 }
 
-static bool assembler_comment(TSLexer *lexer, const bool *valid, bool in_call)
+static bool assembler_comment(TSLexer *lexer, const bool *valid, bool in_call, bool line_start)
 {
-    return in_call ? argument_comment(lexer, valid) : line_comment(lexer, valid);
+    return in_call ? argument_comment(lexer, valid) : line_comment(lexer, valid, line_start);
 }
 
 static bool directive_follows(TSLexer *lexer)
@@ -1387,11 +1397,11 @@ static bool directive_follows(TSLexer *lexer)
     return is_alpha(lexer->lookahead);
 }
 
-static bool scan_slash(TSLexer *lexer, const bool *valid, bool closing)
+static bool scan_slash(TSLexer *lexer, const bool *valid, bool closing, bool line_start)
 {
     advance(lexer);
     if (lexer->lookahead == '/') {
-        return line_comment(lexer, valid);
+        return line_comment(lexer, valid, line_start);
     }
     if (closing && lexer->lookahead != '*' && closes_before('/', valid)) {
         return close_construct(lexer, valid);
@@ -1410,7 +1420,7 @@ static bool probe_operand_follows(const TSLexer *lexer, const bool *valid)
 }
 
 static bool scan_at(TSLexer *lexer, const bool *valid, bool recovering, bool glued, bool closing,
-    bool in_call)
+    bool in_call, bool line_start)
 {
     advance(lexer);
     if (!recovering) {
@@ -1427,7 +1437,7 @@ static bool scan_at(TSLexer *lexer, const bool *valid, bool recovering, bool glu
         }
     }
     if (ASM_AT_COMMENTS) {
-        return assembler_comment(lexer, valid, in_call);
+        return assembler_comment(lexer, valid, in_call, line_start);
     }
     if (closing) {
         return close_construct(lexer, valid);
@@ -1435,7 +1445,7 @@ static bool scan_at(TSLexer *lexer, const bool *valid, bool recovering, bool glu
     return false;
 }
 
-static bool semicolon_comment(TSLexer *lexer, const bool *valid)
+static bool semicolon_comment(TSLexer *lexer, const bool *valid, bool line_start)
 {
     if (!valid[LINE_COMMENT]) {
         return false;
@@ -1452,11 +1462,11 @@ static bool semicolon_comment(TSLexer *lexer, const bool *valid)
             return true;
         }
     }
-    return finish_token(lexer, LINE_COMMENT);
+    return finish_comment(lexer, line_start);
 }
 
 static bool scan_semicolon(TSLexer *lexer, const bool *valid, bool recovering, bool closing,
-    bool in_call)
+    bool in_call, bool line_start)
 {
     if (valid[PREFIX_SEMICOLON]) {
         advance(lexer);
@@ -1475,7 +1485,7 @@ static bool scan_semicolon(TSLexer *lexer, const bool *valid, bool recovering, b
     }
     advance(lexer);
     if (ASM_SEMICOLONS == SEMICOLON_COMMENTS) {
-        return assembler_comment(lexer, valid, in_call);
+        return assembler_comment(lexer, valid, in_call, line_start);
     }
     if (ASM_SEMICOLONS == SEMICOLON_SEPARATES) {
         if (!valid[SEPARATOR]) {
@@ -1495,7 +1505,7 @@ static bool scan_semicolon(TSLexer *lexer, const bool *valid, bool recovering, b
             return true;
         }
     }
-    return semicolon_comment(lexer, valid);
+    return semicolon_comment(lexer, valid, line_start);
 }
 
 static bool scan_string_content(TSLexer *lexer, const bool *valid)
@@ -2158,23 +2168,24 @@ static const struct WordRole *cpp_directive(TSLexer *lexer)
 }
 
 static bool scan_hash(TSLexer *lexer, const bool *valid, bool recovering, const struct Gap *gap,
-    bool in_call)
+    bool in_call, bool line_start)
 {
     const struct WordRole *directive = NULL;
 
     advance(lexer);
     if (ASM_HASH_IMMEDIATES && valid[HASH] && !recovering) {
-        return hash_starts_immediate(lexer->lookahead) ? finish_token(lexer, HASH)
-                                                       : assembler_comment(lexer, valid, in_call);
+        return hash_starts_immediate(lexer->lookahead)
+            ? finish_token(lexer, HASH)
+            : assembler_comment(lexer, valid, in_call, line_start);
     }
-    if (valid[PREPROC_DIRECTIVE] && !recovering && starts_line(lexer, gap)) {
+    if (valid[PREPROC_DIRECTIVE] && !recovering && starts_line(lexer, gap, 1)) {
         directive = cpp_directive(lexer);
         if (directive != NULL) {
             return finish_token(lexer,
                 valid[directive->symbol] ? directive->symbol : PREPROC_DIRECTIVE);
         }
     }
-    return assembler_comment(lexer, valid, in_call);
+    return assembler_comment(lexer, valid, in_call, line_start);
 }
 
 static const struct WordRole *statement_word(const struct WordEntry *entry)
@@ -4131,7 +4142,7 @@ static enum ScanDecision scan_percent(TSLexer *lexer, const bool *valid,
     take_word_char(lexer, word, &length);
     if (ASM_WORD_JOINS && lexer->lookahead == '\\') {
         joined = true;
-        line_start = starts_line(lexer, gap);
+        line_start = starts_line(lexer, gap, 1);
         if (!cross_joins(lexer, NULL)) {
             return SCAN_NOT_FOUND;
         }
@@ -4150,7 +4161,7 @@ static enum ScanDecision scan_percent(TSLexer *lexer, const bool *valid,
         return scan_macro_token(lexer, valid, scanner, gap->blanks);
     }
     if (!joined) {
-        line_start = starts_line(lexer, gap);
+        line_start = starts_line(lexer, gap, 1);
     }
     if (!statement_keyword_fits(valid) || !line_start) {
         return scan_percent_word(lexer, valid, scanner);
@@ -5348,6 +5359,7 @@ static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scann
     const bool in_call = scanner->open_calls > 0 && !recovering;
     enum ScanDecision decision = SCAN_UNDECIDED;
     struct NumberRead number;
+    bool line_start = false;
 
     if (in_call && valid[CALL_NEWLINE] && lexer->lookahead == '\n') {
         return scan_call_line(lexer, valid, scanner);
@@ -5384,15 +5396,16 @@ static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scann
     if (!scanner_dispatches(lexer->lookahead)) {
         return false;
     }
+    line_start = valid[COMMENT_LINE] && !recovering && starts_line(lexer, gap, 0);
     switch (lexer->lookahead) {
         case '/':
-            return scan_slash(lexer, valid, closing);
+            return scan_slash(lexer, valid, closing, line_start);
         case '#':
-            return scan_hash(lexer, valid, recovering, gap, in_call);
+            return scan_hash(lexer, valid, recovering, gap, in_call, line_start);
         case '@':
-            return scan_at(lexer, valid, recovering, gap->glued, closing, in_call);
+            return scan_at(lexer, valid, recovering, gap->glued, closing, in_call, line_start);
         case ';':
-            return scan_semicolon(lexer, valid, recovering, closing, in_call);
+            return scan_semicolon(lexer, valid, recovering, closing, in_call, line_start);
         default:
             return false;
     }
@@ -5493,13 +5506,15 @@ unsigned ASM_EXPORT(_external_scanner_serialize)(void *payload, char *buffer)
 
     if (!scanner->closed_input
         && !scanner->closed_item
+        && !scanner->comment_line
         && !scanner->altmacro
         && scanner->x86_syntax == DEFAULT_X86_SYNTAX
         && scanner->open_calls == 0) {
         return 0;
     }
     buffer[0] = (char)((scanner->closed_input ? CLOSED_INPUT_BIT : 0U)
-        | (scanner->closed_item ? CLOSED_ITEM_BIT : 0U) | (scanner->altmacro ? ALTMACRO_BIT : 0U)
+        | (scanner->closed_item ? CLOSED_ITEM_BIT : 0U)
+        | (scanner->comment_line ? COMMENT_LINE_BIT : 0U) | (scanner->altmacro ? ALTMACRO_BIT : 0U)
         | ((unsigned)scanner->x86_syntax << X86_SYNTAX_SHIFT));
     if (scanner->open_calls == 0) {
         return length;
@@ -5519,6 +5534,7 @@ void ASM_EXPORT(_external_scanner_deserialize)(void *payload, const char *buffer
 
     scanner->closed_input = (state & CLOSED_INPUT_BIT) != 0;
     scanner->closed_item = (state & CLOSED_ITEM_BIT) != 0;
+    scanner->comment_line = (state & COMMENT_LINE_BIT) != 0;
     scanner->altmacro = (state & ALTMACRO_BIT) != 0;
     scanner->x86_syntax = length > 0
         ? (unsigned char)(((unsigned)state >> X86_SYNTAX_SHIFT) & (X86_INTEL | X86_NOPREFIX))
@@ -5561,6 +5577,15 @@ static bool scan_call_reset(TSLexer *lexer, const bool *valid, const struct Scan
     return true;
 }
 
+static bool scan_comment_newline(TSLexer *lexer, const bool *valid, const struct Scanner *scanner)
+{
+    if (!scanner->comment_line || !valid[COMMENT_NEWLINE] || lexer->lookahead != '\n') {
+        return false;
+    }
+    advance(lexer);
+    return finish_token(lexer, COMMENT_NEWLINE);
+}
+
 bool ASM_EXPORT(_external_scanner_scan)(void *payload, TSLexer *lexer, const bool *valid_symbols)
 {
     struct Scanner *scanner = payload;
@@ -5568,9 +5593,11 @@ bool ASM_EXPORT(_external_scanner_scan)(void *payload, TSLexer *lexer, const boo
     bool closes_input = false;
     bool found = false;
 
-    found = scan_call_reset(lexer, valid_symbols, scanner)
+    found = scan_comment_newline(lexer, valid_symbols, scanner)
+        || scan_call_reset(lexer, valid_symbols, scanner)
         || scan(lexer, valid_symbols, scanner, &closes_input);
     scanner->closed_input = closes_input;
+    scanner->comment_line = found && lexer->result_symbol == COMMENT_LINE;
     scanner->closed_item = found
         && lexer->result_symbol >= FIRST_CLOSING_TOKEN
         && lexer->result_symbol <= LAST_CLOSING_TOKEN

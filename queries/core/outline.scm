@@ -7,4 +7,4 @@
 (label
     name: (local_identifier) @name) @item
 
-(line_comment) @annotation
+(comment_block) @annotation

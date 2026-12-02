@@ -136,7 +136,8 @@ d`
     mnemonic: (mnemonic)
     operand: (register)
     operand: (integer))
-  (line_comment)
+  (comment_block
+    (comment_line))
   (directive
     name: (directive_name)
     argument: (string)

@@ -67,6 +67,7 @@ unit test enforces the width ([Repository rules](#repository-rules)).
 | `bun run check:budgets`   | measures the baseline tree at DIR and this tree in the same image and fails on any cost change `test/budgets.json` does not declare (`bun run check:budgets DIR`)                                                                                                                                                                                                  |
 | `bun run bench`           | prints parse, edit and query times, states and parser size for every grammar, not a check                                                                                                                                                                                                                                                                          |
 | `bun run bench:wasm`      | compiles each grammar to wasm and times what Zed does with it, the wasmtime compile and the parse and edit of the bench inputs, beside the native library, in the `zed` container                                                                                                                                                                                  |
+| `bun run bench:queries`   | times each query as Zed runs it, per 50-row chunk, per row, at the cursor or over the file, on the bench inputs, in the `zed` container                                                                                                                                                                                                                            |
 | `bun run zed:qa`          | the `docs/qa.md` checks, which `scripts/zed` runs in the container that holds Zed and a display                                                                                                                                                                                                                                                                    |
 | `bun run zed:latency`     | the typing latency report, which `scripts/zed --latency` runs in the container that holds Zed and a display                                                                                                                                                                                                                                                        |
 | `scripts/zed`             | the `docs/qa.md` checks in the real Zed app, in Podman on a virtual display                                                                                                                                                                                                                                                                                        |
@@ -108,6 +109,13 @@ does. Each compile sample starts a new wasmtime engine with the default configur
 launch does, and times `WasmStore::load_language`. The parse and edit samples use the inputs of
 `bun run bench`, and the native library of the same revision is timed beside them. The `zed` image
 tag covers the harness sources, and `tools/wasm-bench/Cargo.lock` pins every crate.
+
+`bun run bench:queries` runs the same program with `queries`. It parses each bench input with the
+native library and times each query with the options Zed passes for it, a match limit of 64 and the
+byte range of each call ([performance.md](performance.md#queries)). A sample is the fastest of
+seven runs, and the program prints the median and the slowest sample. A call over the whole file is
+one sample and carries `/file` after the query name. A query a language has no file for is skipped,
+as Zed skips it.
 
 ## Examples
 

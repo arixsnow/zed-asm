@@ -2,11 +2,50 @@
 
 use std::env;
 use std::fs;
+use std::io::ErrorKind;
+use std::ops::Range;
+use std::path::Path;
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use tree_sitter::{InputEdit, Language, Parser, Point, Tree, WasmStore, wasmtime};
+use tree_sitter::{
+    InputEdit, Language, Parser, Point, Query, QueryCursor, StreamingIterator, Tree, WasmStore,
+    wasmtime,
+};
 use tree_sitter_language::LanguageFn;
+
+const MATCH_LIMIT: u32 = 64;
+const MAX_BYTES_TO_QUERY: usize = 16 * 1024;
+const CHUNK_ROWS: usize = 50;
+const CURSOR_SAMPLES: usize = 1000;
+
+#[derive(Clone, Copy)]
+enum Span {
+    Chunk,
+    Row,
+    Cursor,
+    File,
+}
+
+struct QueryKind {
+    name: &'static str,
+    captures: bool,
+    span: Span,
+    containing: bool,
+}
+
+const QUERY_KINDS: [QueryKind; 10] = [
+    QueryKind { name: "highlights", captures: true, span: Span::Chunk, containing: false },
+    QueryKind { name: "brackets", captures: false, span: Span::Chunk, containing: true },
+    QueryKind { name: "indents", captures: false, span: Span::Row, containing: true },
+    QueryKind { name: "overrides", captures: false, span: Span::Cursor, containing: true },
+    QueryKind { name: "outline", captures: false, span: Span::Cursor, containing: false },
+    QueryKind { name: "textobjects", captures: false, span: Span::Cursor, containing: false },
+    QueryKind { name: "injections", captures: false, span: Span::Row, containing: false },
+    QueryKind { name: "outline", captures: false, span: Span::File, containing: false },
+    QueryKind { name: "textobjects", captures: false, span: Span::File, containing: false },
+    QueryKind { name: "injections", captures: false, span: Span::File, containing: false },
+];
 
 struct Edited {
     text: Vec<u8>,
@@ -94,7 +133,126 @@ fn compile_time(grammar: &str, module: &[u8], runs: usize) -> Result<f64, String
     Ok(milliseconds(samples))
 }
 
+fn row_starts(text: &[u8]) -> Vec<usize> {
+    let mut starts = vec![0];
+    starts.extend(
+        text.iter()
+            .enumerate()
+            .filter(|&(index, &byte)| byte == b'\n' && index + 1 < text.len())
+            .map(|(index, _)| index + 1),
+    );
+    starts
+}
+
+fn label(kind: &QueryKind) -> String {
+    match kind.span {
+        Span::File => format!("{}/file", kind.name),
+        _ => kind.name.to_string(),
+    }
+}
+
+fn spans(span: Span, starts: &[usize], length: usize) -> Vec<Range<usize>> {
+    let row_end = |row: usize| starts.get(row).copied().unwrap_or(length);
+    match span {
+        Span::File => vec![0..length],
+        Span::Chunk => (0..starts.len())
+            .step_by(CHUNK_ROWS)
+            .map(|row| starts[row]..row_end(row + CHUNK_ROWS))
+            .collect(),
+        Span::Row | Span::Cursor => {
+            let step = starts.len().div_ceil(CURSOR_SAMPLES);
+            (0..starts.len())
+                .step_by(step)
+                .map(|row| match span {
+                    Span::Row => starts[row]..row_end(row + 1),
+                    _ => starts[row].saturating_sub(1)..(starts[row] + 1).min(length),
+                })
+                .collect()
+        }
+    }
+}
+
+fn query_time(
+    query: &Query,
+    tree: &Tree,
+    text: &[u8],
+    kind: &QueryKind,
+    range: &Range<usize>,
+    runs: usize,
+) -> Duration {
+    let mut fastest = Duration::MAX;
+    for _ in 0..runs {
+        let mut cursor = QueryCursor::new();
+        cursor.set_match_limit(MATCH_LIMIT);
+        if kind.containing {
+            let start = ((range.start + range.end) / 2).saturating_sub(MAX_BYTES_TO_QUERY / 2);
+            cursor.set_containing_byte_range(start..start + MAX_BYTES_TO_QUERY);
+        }
+        cursor.set_byte_range(range.clone());
+        let start = Instant::now();
+        if kind.captures {
+            let mut captures = cursor.captures(query, tree.root_node(), text);
+            while captures.next().is_some() {}
+        } else {
+            let mut matches = cursor.matches(query, tree.root_node(), text);
+            while matches.next().is_some() {}
+        }
+        fastest = fastest.min(start.elapsed());
+    }
+    fastest
+}
+
+fn queries(arguments: &[String]) -> Result<(), String> {
+    let [grammar, native_path, runs, query_directory, inputs @ ..] = arguments else {
+        return Err(
+            "usage: wasm-bench queries GRAMMAR NATIVE.so RUNS QUERY_DIRECTORY INPUT...".to_string()
+        );
+    };
+    let runs: usize = runs.parse().map_err(|_| format!("RUNS is not a count: {runs}"))?;
+    if runs == 0 || inputs.is_empty() {
+        return Err("RUNS must be positive and at least one INPUT is needed".to_string());
+    }
+    let library = unsafe { libloading::Library::new(native_path) }
+        .map_err(|error| format!("{native_path}: {error}"))?;
+    let language = native_language(&library, grammar)?;
+    let mut parser = Parser::new();
+    parser.set_language(&language).map_err(|error| error.to_string())?;
+    for input in inputs {
+        let text = fs::read(input).map_err(|error| format!("{input}: {error}"))?;
+        let tree = parse(&mut parser, &text, None)?;
+        let starts = row_starts(&text);
+        for kind in &QUERY_KINDS {
+            let path = Path::new(query_directory).join(format!("{}.scm", kind.name));
+            let source = match fs::read_to_string(&path) {
+                Ok(source) => source,
+                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) => return Err(format!("{}: {error}", path.display())),
+            };
+            let query = Query::new(&language, &source)
+                .map_err(|error| format!("{}: {error}", path.display()))?;
+            let mut times: Vec<Duration> = spans(kind.span, &starts, text.len())
+                .iter()
+                .map(|range| query_time(&query, &tree, &text, kind, range, runs))
+                .collect();
+            times.sort();
+            println!(
+                "query {} {input} {} {:.1} {:.1}",
+                label(kind),
+                times.len(),
+                times[times.len() / 2].as_secs_f64() * 1e6,
+                times[times.len() - 1].as_secs_f64() * 1e6,
+            );
+        }
+    }
+    Ok(())
+}
+
 fn run(arguments: &[String]) -> Result<(), String> {
+    if let [command, rest @ ..] = arguments
+        && command == "queries"
+    {
+        return queries(rest);
+    }
     let [grammar, module_path, native_path, runs, inputs @ ..] = arguments else {
         return Err("usage: wasm-bench GRAMMAR MODULE.wasm NATIVE.so RUNS INPUT...".to_string());
     };

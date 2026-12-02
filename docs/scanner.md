@@ -8,17 +8,18 @@ compiles and type-checks in all five dialects.
 
 ## State
 
-The scanner state has five values:
+The scanner state has six values:
 
 | Value                                              | Described in                                  |
 | -------------------------------------------------- | --------------------------------------------- |
 | whether the zero-width end-of-input tokens are out | [grammar.md](grammar.md#end-of-file)          |
 | whether a closing token came before an item        | [grammar.md](grammar.md#call-arguments)       |
+| whether the last token is a comment line           | [grammar.md](grammar.md#comments)             |
 | the x86 syntax mode                                | [x86.md](x86.md#syntax-mode)                  |
 | the alternate macro mode                           | [grammar.md](grammar.md#alternate-macro-mode) |
 | the number of open C macro calls                   | [grammar.md](grammar.md#c-macro-calls)        |
 
-The state serializes to zero bytes while all five values are initial, to one byte while no call is
+The state serializes to zero bytes while all six values are initial, to one byte while no call is
 open, and to five bytes while a call is open. Incremental reparsing reuses any subtree before the
 first mode line, open call or end of input.
 
@@ -62,6 +63,7 @@ The scanner decides:
 | `;`                                                | separator before a directive or after an x86 prefix, else a comment up to the next `;` a directive follows | separator    | comment                   | separator        | comment    |
 | `;` inside a C macro call                          | separator                                                                                                  | separator    | comment                   | separator        | -          |
 | line comment inside a C macro call                 | ends at the end of its argument                                                                            | same         | same                      | same             | -          |
+| comment alone on its line where a statement fits   | comment line                                                                                               | same         | same                      | same             | same       |
 | `%%`                                               | separator                                                                                                  | -            | separator                 | -                | -          |
 | `1$`, `1$:`                                        | dollar label                                                                                               | dollar label | -                         | -                | -          |
 | `\` or a name right after a name                   | glued piece                                                                                                | same         | same                      | same             | -          |

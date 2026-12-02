@@ -8,7 +8,8 @@ nop ; trailing # not special // either
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
+  (comment_block
+    (comment_line))
   (instruction
     mnemonic: (mnemonic))
   (line_comment))
@@ -23,5 +24,6 @@ A file with only comments
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)
+    (comment_line)))

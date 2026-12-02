@@ -16,7 +16,8 @@ main:
   (label_block
     label: (label
       name: (identifier))
-    (line_comment)
+    (comment_block
+      (comment_line))
     (preproc_line
       directive: (preproc_directive)
       argument: (preproc_argument))

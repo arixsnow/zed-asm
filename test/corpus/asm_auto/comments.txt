@@ -10,7 +10,8 @@ nop ; semicolon
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
+  (comment_block
+    (comment_line))
   (instruction
     mnemonic: (mnemonic))
   (line_comment)
@@ -78,7 +79,8 @@ Apple comments run to the end of the line
     operand: (immediate
       value: (integer)))
   (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)))
 
 ================================================================================
 Line markers are comments
@@ -89,7 +91,8 @@ Line markers are comments
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment))
+  (comment_block
+    (comment_line)))
 
 ================================================================================
 A file with only comments
@@ -104,11 +107,13 @@ A file with only comments
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
+  (comment_block
+    (comment_line)
+    (comment_line))
   (block_comment)
-  (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)
+    (comment_line)))
 
 ================================================================================
 An at sign at the start of a line is a comment
@@ -121,8 +126,9 @@ nop
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
+  (comment_block
+    (comment_line)
+    (comment_line))
   (instruction
     mnemonic: (mnemonic)))
 

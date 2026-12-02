@@ -356,9 +356,10 @@ A directive word ends where a C identifier ends
   (preproc_line
     directive: (preproc_directive)
     condition: (preproc_condition))
-  (line_comment)
-  (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)
+    (comment_line)
+    (comment_line)))
 
 ================================================================================
 Words only clang's module modes or internal buffers read as directives
@@ -373,8 +374,9 @@ Words only clang's module modes or internal buffers read as directives
 --------------------------------------------------------------------------------
 
 (source_file
-  (line_comment)
-  (line_comment)
-  (line_comment)
-  (line_comment)
-  (line_comment))
+  (comment_block
+    (comment_line)
+    (comment_line)
+    (comment_line)
+    (comment_line)
+    (comment_line)))

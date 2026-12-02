@@ -21,6 +21,7 @@
         "test:corpus": "bun run corpus && bun scripts/tree-sitter.ts test",
         "sanitize": "bun run corpus && bun scripts/sanitize.ts",
         "bench:wasm": "bun scripts/bench-wasm.ts",
+        "bench:queries": "bun scripts/bench-queries.ts",
         "bench": "bun scripts/bench.ts",
         "budgets": "bun scripts/budgets.ts write",
         "check:budgets": "bun scripts/budgets.ts check",

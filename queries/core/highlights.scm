@@ -15,7 +15,10 @@
 
 (escape_sequence) @string.escape
 
-(line_comment) @comment
+[
+    (line_comment)
+    (comment_line)
+] @comment
 
 [
     "+"
