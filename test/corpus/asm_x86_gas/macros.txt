@@ -40,8 +40,8 @@ m a, b c
     function: (identifier)
     arguments: (argument_list
       argument: (integer)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -67,33 +67,32 @@ m a "b"
     function: (identifier)
     arguments: (argument_list
       argument: (integer)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (integer)
-      argument: (indirect
-        operand: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
-      argument: (memory_operand
-        base: (register))))
+      argument: (argument_list
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (decorated_operand
-        operand: (register)
-        decorator: (decorator))))
+      argument: (argument
+        (register)
+        (decorator))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -121,8 +120,7 @@ m x0#1
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -147,21 +145,21 @@ m x0#1
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (parenthesized_expression
+        (argument_list
           (identifier))
         (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (identifier)
-        right: (identifier))))
+      argument: (argument
+        (identifier)
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (decorated_operand
-        operand: (register)
-        decorator: (decorator))))
+      argument: (argument
+        (register)
+        (decorator))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -194,13 +192,13 @@ m a="x"b="y"
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (parenthesized_expression
+      argument: (argument_list
         (integer))))
   (macro_call
     function: (identifier)
@@ -232,7 +230,7 @@ m a="x"b="y"
     body: (body)))
 
 ================================================================================
-Brackets in a macro argument are one group in AT&T mode and a memory operand in Intel mode
+Brackets group text in a macro argument in both syntax modes, and a comma inside them ends it
 ================================================================================
 
 m a[1]
@@ -254,45 +252,47 @@ m a[1]
       argument: (argument
         (identifier)
         (argument_list
-          argument: (integer)))))
+          (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (integer))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (identifier)
-        argument: (identifier))))
+        (identifier)
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (identifier)
-        argument: (identifier))))
+        (identifier))
+      argument: (argument
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
       argument: (argument_list
-        argument: (identifier))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (string)
       argument: (argument_list
-        argument: (integer))))
+        (integer))))
   (directive
     name: (directive_name)
     argument: (identifier))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        displacement: (identifier)
-        address: (integer))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (integer)))))
   (directive
     name: (directive_name)))
 
@@ -384,3 +384,36 @@ nop
     parameter: (identifier)
     value: (integer)
     body: (body)))
+
+================================================================================
+A comma ends a macro argument even inside parentheses, as GNU as reads it
+================================================================================
+
+m (a, b), c
+m x, (a b)
+m x, (1)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        (identifier))
+      argument: (argument
+        (identifier))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (integer)))))

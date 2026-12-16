@@ -10,7 +10,8 @@ RUN dnf -y install --setopt=install_weak_deps=False cargo gcc \
     && dnf clean all
 
 ARG TREE_SITTER_VERSION=0.27.0
-RUN cargo install --locked tree-sitter-cli --version "${TREE_SITTER_VERSION}" --root /opt/tree-sitter
+RUN cargo install --locked tree-sitter-cli --version "${TREE_SITTER_VERSION}" --root /opt/tree-sitter \
+    && cp -r /root/.cargo/registry/src/*/tree-sitter-"${TREE_SITTER_VERSION}" /opt/tree-sitter/runtime
 
 FROM registry.fedoraproject.org/fedora:${FEDORA_VERSION} AS dprint
 
@@ -56,6 +57,7 @@ RUN dnf -y install --setopt=install_weak_deps=False \
     && dnf clean all
 
 COPY --from=tree-sitter /opt/tree-sitter/bin/tree-sitter /usr/local/bin/tree-sitter
+COPY --from=tree-sitter /opt/tree-sitter/runtime /opt/tree-sitter/runtime
 COPY --from=dprint /opt/dprint/bin/dprint /usr/local/bin/dprint
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 

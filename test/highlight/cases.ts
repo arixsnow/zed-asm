@@ -611,7 +611,7 @@ export const HIGHLIGHT_CASES: HighlightCase[] = [
     },
     {
         name:
-            'x86 (NASM): macro calls, references, glued labels, braces, lists and braced prefixes',
+            'x86 (NASM): macro calls, a %map argument, glued labels, braces, lists and braced prefixes',
         grammar: 'asm_x86_nasm',
         source: [
             'movaps XMMWORD [wk(2)], xmm6',
@@ -626,7 +626,7 @@ export const HIGHLIGHT_CASES: HighlightCase[] = [
             ['XMMWORD', 'keyword'],
             ['wk', 'function.special'],
             ['%map', 'function.special'],
-            ['alpha', 'function.special'],
+            ['alpha', 'constant'],
             ['a', 'function.definition'],
             ['%1', 'variable.parameter'],
             ['{', 'punctuation.bracket'],
@@ -755,11 +755,11 @@ export const HIGHLIGHT_CASES: HighlightCase[] = [
             ['LIBC_PROBE', 'function.special'],
             ['longjmp', 'constant'],
             ['4', 'number'],
-            ['@', 'punctuation.special'],
+            ['@', null],
             ['%eax', 'variable.special'],
             ['-', 'operator'],
             ['4', 'number'],
-            ['@', 'punctuation.special'],
+            ['@', null],
             ['8', 'number'],
             ['%esp', 'variable.special'],
         ],
@@ -887,7 +887,7 @@ export const HIGHLIGHT_CASES: HighlightCase[] = [
             ['orreq', 'keyword'],
             ['r6', 'variable.special'],
             ['ARM_BE8', 'function.special'],
-            ['lsl', 'keyword.operator'],
+            ['lsl', 'constant'],
         ],
     },
 ];

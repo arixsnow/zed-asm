@@ -8,15 +8,14 @@ import { bracedBody, initializerElements, withoutComments } from './c-source.ts'
 import { parameterlessMacros } from './nasm.ts';
 import { Keywords, type Project, readSource, workDirectory } from './source.ts';
 
-export interface YasmParserTables {
+export interface YasmParserWords {
     instructions: Keywords;
     prefixes: Keywords;
-    directives: Keywords;
 }
 
 export interface YasmTables {
-    nasm: YasmParserTables;
-    gas: YasmParserTables;
+    nasm: YasmParserWords & { directives: Keywords };
+    gas: YasmParserWords;
     x86Registers: Keywords;
 }
 
@@ -31,7 +30,7 @@ export function gperfRows(text: string, file: string): string[][] {
         .map((line) => line.split(',').map((field) => field.trim()));
 }
 
-function readGperf(file: string): Omit<YasmParserTables, 'directives'> {
+function readGperf(file: string): YasmParserWords {
     const tables = { instructions: new Keywords(), prefixes: new Keywords() };
     for (const fields of gperfRows(readFileSync(file, 'utf8'), file)) {
         if (fields.length < 2) {
@@ -88,8 +87,8 @@ function namesOf(text: string, pattern: RegExp, what: string): string[] {
     return names;
 }
 
-function parserDirectives(yasm: Project): Record<'gas' | 'nasm', string[]> {
-    const found: Record<'gas' | 'nasm', string[]> = { gas: [], nasm: [] };
+function parserDirectives(yasm: Project): string[] {
+    const found: string[] = [];
     const files = [...sourceFiles(yasm, 'libyasm'), ...sourceFiles(yasm, 'modules')];
     for (const file of files) {
         const source = withoutComments(readSource(yasm, file));
@@ -103,43 +102,16 @@ function parserDirectives(yasm: Project): Record<'gas' | 'nasm', string[]> {
                 if (entry === null || (entry[2] !== 'gas' && entry[2] !== 'nasm')) {
                     throw new Error(`${file}: unexpected yasm_directive entry "${element}"`);
                 }
-                found[entry[2]].push(entry[1].toLowerCase());
+                if (entry[2] === 'nasm') {
+                    found.push(entry[1].toLowerCase());
+                }
             }
         }
     }
-    if (found.gas.length === 0 || found.nasm.length === 0) {
-        throw new Error('yasm: no yasm_directive tables for both parsers');
+    if (found.length === 0) {
+        throw new Error('yasm: no yasm_directive entries for the nasm parser');
     }
     return found;
-}
-
-function gasDirectives(yasm: Project, tables: string[]): Keywords {
-    const parser = 'modules/parsers/gas/gas-parse.c';
-    const source = withoutComments(readSource(yasm, parser));
-    const lookup = /\bdir_lookup\s+dirs_static\[\]\s*=/.exec(source);
-    if (lookup === null) {
-        throw new Error(`${parser}: no dirs_static`);
-    }
-    const preprocessor = 'modules/preprocs/gas/gas-preproc.c';
-    const directives = new Keywords();
-    for (
-        const name of [
-            ...tables,
-            ...namesOf(
-                bracedBody(source, lookup.index + lookup[0].length),
-                /\{\s*"(\.[^"]+)"/g,
-                parser,
-            ),
-            ...namesOf(
-                withoutComments(readSource(yasm, preprocessor)),
-                /"(\.[a-z_]+)"/g,
-                preprocessor,
-            ),
-        ]
-    ) {
-        directives.add(name);
-    }
-    return directives;
 }
 
 function nasmDirectives(yasm: Project, tables: string[]): Keywords {
@@ -191,16 +163,12 @@ export function readYasm(yasm: Project): YasmTables {
     runOrThrow('python3', ['-I', join(yasm.path, 'modules', 'arch', 'x86', 'gen_x86_insn.py')], {
         cwd: work,
     });
-    const tables = parserDirectives(yasm);
     return {
         nasm: {
             ...readGperf(join(work, 'x86insn_nasm.gperf')),
-            directives: nasmDirectives(yasm, tables.nasm),
+            directives: nasmDirectives(yasm, parserDirectives(yasm)),
         },
-        gas: {
-            ...readGperf(join(work, 'x86insn_gas.gperf')),
-            directives: gasDirectives(yasm, tables.gas),
-        },
+        gas: readGperf(join(work, 'x86insn_gas.gperf')),
         x86Registers: x86Registers(yasm),
     };
 }

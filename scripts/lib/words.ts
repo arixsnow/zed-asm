@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import { joinedForm } from './keywords/shapes.ts';
 import {
     definedFlag,
     dialectDefines,
@@ -225,6 +226,21 @@ function perfectHash(names: string[]): Pick<Dictionary, 'seeds' | 'side' | 'grap
     }
 }
 
+const DIRECTIVES = 'DIRECTIVES';
+
+function joinedDirectives(word: Word): WordRole[] {
+    const directives = word.roles.filter(({ kind }) => kind === DIRECTIVES);
+    const symbols = new Set(directives.map(({ symbol }) => symbol));
+    if (symbols.size < 2) {
+        return word.roles;
+    }
+    if (new Set(directives.map(({ flags }) => flags)).size > 1) {
+        throw new Error(`keywords.h: ${word.name} has directive roles with other flags`);
+    }
+    const symbol = joinedForm(word.name, symbols);
+    return word.roles.map((found) => (found.kind === DIRECTIVES ? { ...found, symbol } : found));
+}
+
 export function dictionaries(sources: KeywordSources): Dictionary[] {
     return dictionariesOf(sources, wordTables(sources, keywordScopes(sources.scanner)));
 }
@@ -253,6 +269,9 @@ function dictionariesOf(sources: KeywordSources, tables: WordTable[]): Dictionar
                 word.roles.push(role(table, row));
                 words.set(row.name, word);
             }
+        }
+        for (const word of words.values()) {
+            word.roles = joinedDirectives(word);
         }
         const sorted = [...words.values()].sort((left, right) =>
             left.name < right.name ? -1 : left.name > right.name ? 1 : 0
@@ -371,6 +390,21 @@ function symbolSection(masks: bigint[]): string[] {
 function keywordConstants(keywords: string): string[] {
     const block = /^enum \{\n((?: {4}ASM_\w+ = \d+,\n)+)\};$/m.exec(keywords);
     return block === null ? [] : ['enum {', ...block[1].trimEnd().split('\n'), '};', ''];
+}
+
+export function symbolsModule(sources: KeywordSources): string {
+    const entries = [...dialectDefines(sources.scanner).entries()].map(([dialect, defines]) => {
+        const masks = symbolMasks(sources, dialect, defines);
+        const characters = Array.from({ length: ASCII_LIMIT }, (_, code) => code)
+            .filter((code) =>
+                ((masks[Math.floor(code / MASK_BITS)] >> BigInt(code % MASK_BITS)) & 1n) !== 0n
+            )
+            .map((code) => String.fromCharCode(code))
+            .filter((character) => !/[A-Za-z0-9]/.test(character))
+            .join('');
+        return `    ${dialect}: '${characters.replace(/[\\']/g, '\\$&')}',`;
+    });
+    return ['module.exports = {', ...entries, '};', ''].join('\n');
 }
 
 export function wordsHeader(sources: KeywordSources): string {

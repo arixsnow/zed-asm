@@ -1,71 +1,71 @@
 {
     "asm_auto": {
-        "states": 6849,
-        "parserBytes": 7888403,
+        "states": 6110,
+        "parserBytes": 7990708,
         "inputs": {
             "basics": {
                 "sha256": "5b535b2258bf3b16b42cb8b66836e7e10ccc515ad5cd0cdc1908b4f17887113f",
-                "cycles": 319034
+                "cycles": 311072
             },
             "fixtures": {
                 "sha256": "c4f75407f7798af38679a01a8b680df60b411f53aed7559373fbb71b8072b72f",
-                "cycles": 40823741
+                "cycles": 39526593
             }
         }
     },
     "asm_arm": {
-        "states": 3157,
-        "parserBytes": 3521092,
+        "states": 3119,
+        "parserBytes": 4484890,
         "inputs": {
             "basics": {
                 "sha256": "59ac6e338a3acd90fe14217ced1d4bea5bfc7401fa11a96030897db6c5072706",
-                "cycles": 389573
+                "cycles": 369342
             },
             "fixtures": {
                 "sha256": "817b98d8f742a62b7de67771fff0b8877a6e06022c16e5d50101463df498b938",
-                "cycles": 21605489
+                "cycles": 20586195
             }
         }
     },
     "asm_arm_apple": {
-        "states": 2994,
-        "parserBytes": 3322230,
+        "states": 2881,
+        "parserBytes": 4065079,
         "inputs": {
             "basics": {
                 "sha256": "5c0f0a74f6c85309b219c57876a0e5efb1b9889798b40373d5bb26e361c556fc",
-                "cycles": 445083
+                "cycles": 416084
             },
             "fixtures": {
                 "sha256": "86b09593ea680776b95d0ed28b31fcefb866cfcaf188078cae9d63c51b38ea18",
-                "cycles": 6313864
+                "cycles": 6093616
             }
         }
     },
     "asm_x86_gas": {
-        "states": 4615,
-        "parserBytes": 5136314,
+        "states": 3774,
+        "parserBytes": 5118077,
         "inputs": {
             "basics": {
                 "sha256": "5b535b2258bf3b16b42cb8b66836e7e10ccc515ad5cd0cdc1908b4f17887113f",
-                "cycles": 323577
+                "cycles": 317501
             },
             "fixtures": {
                 "sha256": "fbcdd776e64890c8704cc3fcdf3954d8e122e59e040777f2d6bcd0515c72aeb2",
-                "cycles": 12512439
+                "cycles": 12326828
             }
         }
     },
     "asm_x86_nasm": {
-        "states": 4557,
-        "parserBytes": 6412675,
+        "states": 4131,
+        "parserBytes": 5759814,
         "inputs": {
             "basics": {
                 "sha256": "d3e6ac7d9f280469f08d06cf461725c5285dbb96aed86c91220440b156d726ce",
-                "cycles": 198661
+                "cycles": 184732
             },
             "fixtures": {
                 "sha256": "cb5a14e6332ca13e759edd773b95bd1989eb0a91c20bc443b3ddd3999a3b12f2",
-                "cycles": 12171446
+                "cycles": 11527707
             }
         }
     }

@@ -1,5 +1,5 @@
 ================================================================================
-A quoted name is a symbol where a symbol is needed and a string on its own
+A quoted name is a symbol in an expression and as a name
 ================================================================================
 
 "foo bar":
@@ -21,13 +21,13 @@ A quoted name is a symbol where a symbol is needed and a string on its own
         right: (integer)))
     (directive
       name: (directive_name)
-      argument: (string))
+      argument: (identifier))
     (assignment
       name: (identifier)
       value: (integer))
     (directive
       name: (directive_name)
-      argument: (string)
+      argument: (identifier)
       argument: (integer))))
 
 ================================================================================

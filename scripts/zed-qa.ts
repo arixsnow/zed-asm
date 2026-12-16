@@ -717,9 +717,33 @@ export const CHECKS: Check[] = [
         wants: 'the cursor jumps to the matching )',
         expect: (text) => text === 'db %(1, 2X)\n',
     },
+    {
+        id: '35',
+        row: 35,
+        title: 'Typing a brace after a NASM symbol type',
+        file: 'c35.asm',
+        text: '',
+        steps: [
+            { type: 'global start:function{' },
+            { pause: 1000 },
+            { keys: ['End', 'Return'] },
+            { type: 'nop' },
+        ],
+        wants: 'Zed keeps responding and the file holds both lines',
+        expect: (text) => text === 'global start:function{}\nnop',
+    },
+    {
+        id: '36',
+        row: 36,
+        title: 'Joining a #define to the label before it',
+        file: 'c36.s',
+        text: 'a:\n#define X 1\n    nop\n',
+        steps: [{ keys: ['ctrl+Home', 'Down', 'Home', 'BackSpace'] }],
+        look: 'the joined #define X 1 has the comment color',
+    },
 ];
 
-export const LOG_ROW = 35;
+export const LOG_ROW = 37;
 export const LOG_PATTERN = /\basm\b|asm_(?:auto|arm|x86)|Assembly|grammar|quer(?:y|ies)/i;
 
 export interface Result {

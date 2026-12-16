@@ -36,7 +36,7 @@ C macro calls with empty arguments
       arguments: (argument_list))))
 
 ================================================================================
-Instruction text in C macro arguments, with ARM operands
+Instruction text in C macro arguments splits at every comma outside parentheses
 ================================================================================
 
 PRELOAD(	pld	[r1, #-4]	)
@@ -53,11 +53,9 @@ THUMB(	stmia ip!, {r4}	)	@ note
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (memory_operand
-          operand: (register)
-          operand: (immediate
-            value: (unary_expression
-              argument: (integer)))))))
+        (register))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -65,35 +63,33 @@ THUMB(	stmia ip!, {r4}	)	@ note
       argument: (argument
         (identifier)
         (register))
-      argument: (memory_operand
-        operand: (register))))
+      argument: (argument
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
         (register))
-      argument: (register_list
-        element: (register)
-        element: (register))))
+      argument: (argument
+        (register))
+      argument: (argument
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (register_list
-          element: (register_range
-            start: (register)
-            end: (register))))))
+        (register)
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (writeback
-          register: (register)))
-      argument: (register_list
-        element: (register))))
+        (register))
+      argument: (argument
+        (register))))
   (line_comment))
 
 ================================================================================
@@ -116,7 +112,7 @@ bx (lr)
       (identifier))))
 
 ================================================================================
-A memory operand inside a C macro call continues on the next line
+A comma inside brackets ends a C macro argument, and the call continues on the next line
 ================================================================================
 
 X(ldr x0, [x1,
@@ -132,15 +128,15 @@ nop
       argument: (argument
         (identifier)
         (register))
-      argument: (memory_operand
-        operand: (register)
-        operand: (immediate
-          value: (integer)))))
+      argument: (argument
+        (register))
+      argument: (argument
+        (integer))))
   (instruction
     mnemonic: (mnemonic)))
 
 ================================================================================
-An assembler comment inside a C macro call ends where the argument ends
+An assembler comment character inside a C macro call is a token of the argument
 ================================================================================
 
 NOTE(read, 2, 4 @r0, 8 @r1)
@@ -154,10 +150,12 @@ nop
     arguments: (argument_list
       argument: (identifier)
       argument: (integer)
-      argument: (integer)
-      (line_comment)
-      argument: (integer)
-      (line_comment)))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (integer)
+        (register))))
   (instruction
     mnemonic: (mnemonic)))
 
@@ -175,19 +173,17 @@ LIBC_PROBE (longjmp, 3, 8@x0, -4@x1, 8@[sp, #8])
     arguments: (argument_list
       argument: (identifier)
       argument: (integer)
-      argument: (probe_argument
-        size: (integer)
-        operand: (register))
-      argument: (probe_argument
-        size: (unary_expression
-          argument: (integer))
-        operand: (register))
-      argument: (probe_argument
-        size: (integer)
-        operand: (memory_operand
-          operand: (register)
-          operand: (immediate
-            value: (integer)))))))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (integer)))))
 
 ================================================================================
 A C macro call in a register list may supply the comma after it
@@ -221,7 +217,7 @@ push {r4, CALL(r5), r6}
       element: (register))))
 
 ================================================================================
-Statements after a call that error recovery dropped are not read into it
+An unclosed C macro call ends at the line end, and the next statements stay outside it
 ================================================================================
 
 F(.endm()
@@ -232,9 +228,11 @@ y = 2
 
 (source_file
   (macro_call
-    function: (identifier))
-  (ERROR
-    (identifier))
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (argument_list))))
   (assignment
     name: (identifier)
     value: (integer))
@@ -256,20 +254,20 @@ W(mov) x0, #1
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (immediate
       value: (integer)))
   (instruction
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (register)
     operand: (immediate
       value: (integer))))
 
 ================================================================================
-A # inside a C macro call argument is an immediate, after a blank or glued
+A # inside a C macro call argument is a token of the run, after a blank or glued
 ================================================================================
 
 ARM(	svc	#0x123456	)
@@ -284,19 +282,16 @@ ARM(svc#0x123456)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer))))))
+        (integer)))))

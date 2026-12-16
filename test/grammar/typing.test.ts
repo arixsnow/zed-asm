@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { sourcesOf } from '../../scripts/build.ts';
-import { filesUnder, ROOT } from '../../scripts/lib/files.ts';
+import { corpusExamples } from '../../scripts/build.ts';
+import { ROOT } from '../../scripts/lib/files.ts';
 import { statementLexing } from '../../scripts/lib/indent.ts';
 import { type Language, manifest } from '../../scripts/lib/manifest.ts';
 import { fixtures } from '../../scripts/verify-fixtures.ts';
+import { GrammarSets, readGrammar, type Rule } from '../lib/grammar-sets.ts';
 import { parseFiles, PRINTABLE, treeText } from '../lib/parse.ts';
 
 interface Node {
@@ -34,7 +35,7 @@ interface Tree {
 const LEXING = statementLexing(
     readFileSync(join(ROOT, 'tree-sitter', 'common', 'scanner.h'), 'utf8'),
 );
-const MODE_LINE = /^\s*\.(?:intel_syntax|att_syntax|altmacro|noaltmacro)\b/i;
+const MODE_LINE = /^\s*\.(?:intel_syntax|att_syntax|altmacro|noaltmacro|end)\b/i;
 const BLOCK_TYPES = new Set([
     'macro_definition',
     'conditional',
@@ -245,7 +246,7 @@ function typingFailures(grammar: string, label: string, text: string): string[] 
     const failures: string[] = [];
     const lines = text.split('\n');
     for (const [index, { row, typed, source }] of typing.entries()) {
-        if (MODE_LINE.test(lines[row])) {
+        if (MODE_LINE.test(lines[row]) || MODE_LINE.test(typed)) {
             continue;
         }
         const touching = baseline.nodes.filter((node) =>
@@ -299,26 +300,6 @@ function typingFailures(grammar: string, label: string, text: string): string[] 
         }
     }
     return failures;
-}
-
-function corpusExamples(language: Language): [string, string][] {
-    const examples: [string, string][] = [];
-    for (const source of [...sourcesOf(language), language.grammar]) {
-        const directory = join(ROOT, 'test', 'corpus', source);
-        for (const name of filesUnder(directory).filter((file) => file.endsWith('.txt'))) {
-            const blocks = readFileSync(join(directory, name), 'utf8').split(
-                /^={3,}\n(.*)\n={3,}\n/m,
-            );
-            for (let index = 1; index + 1 < blocks.length; index += 2) {
-                const input = blocks[index + 1].split(/^-{3,}\n/m)[0].replace(/^\n/, '').replace(
-                    /\n+$/,
-                    '',
-                );
-                examples.push([`${source}/${name}: ${blocks[index]}`, `${input}\nnop\n`]);
-            }
-        }
-    }
-    return examples;
 }
 
 test('a line being typed in a fixture never changes how any other line parses', () => {
@@ -492,6 +473,9 @@ const ARGUMENT_CONTEXTS: Record<string, [string, string][]> = {
     nasm: [
         ['m a', ''],
         ['m (a', ')'],
+        ['global s:f', ''],
+        ['cpu a', ''],
+        ['%if a', '\n%endif'],
     ],
     arm: [
         ['m x0, lsl', ''],
@@ -541,6 +525,119 @@ test('any two characters typed after an argument leave a parse that finishes', (
     assert.deepStrictEqual(failures, []);
 });
 
+const BROKEN_THEN_SEMICOLON: [string, string, string][] = [
+    ['asm_x86_nasm', 'mov eax, ) ; a b', '(line_comment [0, 11] - [0, 16]'],
+    ['asm_x86_nasm', ') ; a b', '(line_comment [0, 2] - [0, 7]'],
+    ['asm_arm_apple', 'mov x0, ) ; a b', '(line_comment [0, 10] - [0, 15]'],
+    ['asm_auto', 'mov ) ; nop', '(line_comment [0, 6] - [0, 11]'],
+    ['asm_x86_gas', 'mov ) ; nop', '(instruction [0, 8] - [0, 11]'],
+    ['asm_arm', 'mov x0 ) ; nop', '(instruction [0, 11] - [0, 14]'],
+];
+
+test('a ; after broken code starts a comment or a statement, as after valid code', () => {
+    const failures = BROKEN_THEN_SEMICOLON.filter(([grammar, line, node]) =>
+        !treeText(parseFiles(grammar, 'semicolons', [`${line}\n`]).output).includes(node)
+    ).map(([grammar, line]) => `${grammar}: ${line}`);
+    assert.deepStrictEqual(failures, []);
+});
+
+const UNFINISHED: Record<string, string[]> = {
+    gas: [
+        'm (',
+        'F(a',
+        'F(a b',
+        'WRAP(nop',
+        'X(a, (',
+        'vld1.8 {d0}, [r0:',
+        '#define F(',
+        '#define F(x',
+        '#define F(x,',
+        '#define F(x y',
+        '#define F(x|',
+        '#define F(x (',
+    ],
+    nasm: [
+        '%define F(',
+        '%define F(x',
+        '%define F(&x x|',
+        '%define F(g>s 1',
+        '%define F(=x o{',
+        '%define F(s:d 0',
+        '%define F(_+%1',
+        'w byte(? v x,[r',
+        'w byte-(?,',
+        'w byte((?,',
+        'd&byte(q ?',
+        'mov eax, (a ? b',
+        'D-?\u00f81J\u00c6)',
+    ],
+};
+
+test('junk after a label on the last line leaves the label its block', () => {
+    const lines = ['a: 0', 'a: )', 'a: 0   '];
+    const failures = manifest.languages.flatMap(({ grammar }) =>
+        treeText(parseFiles(grammar, 'label-junk', lines).output)
+            .split(/^(?=\(source_file )/m)
+            .filter((tree) => tree.startsWith('(source_file '))
+            .flatMap((tree, index) =>
+                tree.replace(/ \[\d+, \d+\] - \[\d+, \d+\]/g, '').replace(/\s+/g, ' ')
+                        .startsWith('(source_file (label_block ')
+                    ? []
+                    : [`${grammar}: ${JSON.stringify(lines[index])}`]
+            )
+    );
+    assert.deepStrictEqual(failures, []);
+});
+
+test('an unfinished line leaves the lines after it readable', () => {
+    const failures = manifest.languages.flatMap(({ grammar, syntax }) => {
+        const lines = UNFINISHED[syntax];
+        const parsed = parseAll(grammar, lines.map((line) => `${line}\n${'mov a, 1\n'.repeat(8)}`));
+        return parsed.flatMap(({ nodes }, index) => {
+            const read = nodes.filter(({ type, startRow }) =>
+                type === 'instruction' && startRow > 0
+            );
+            return read.length === 8 ? [] : [`${grammar}: ${JSON.stringify(lines[index])}`];
+        });
+    });
+    assert.deepStrictEqual(failures, []);
+});
+
+function isBlank(rule: Rule): boolean {
+    return rule.name === '_blank' || (rule.type === 'CHOICE' && (rule.members ?? []).some(isBlank));
+}
+
+function afterBlanks(rule: Rule): Rule[] {
+    const members = rule.members ?? [];
+    const after = rule.type === 'SEQ'
+        ? members.flatMap((member, index) =>
+            isBlank(member) ? [{ type: 'SEQ', members: members.slice(index + 1) }] : []
+        )
+        : [];
+    const inner = rule.content === undefined ? members : [rule.content];
+    return [...after, ...inner.flatMap(afterBlanks)];
+}
+
+test('a NASM list reads the brace that the scanner writes a blank before', () => {
+    const failures: string[] = [];
+    let lists = 0;
+    for (const { grammar: name } of manifest.languages.filter(({ syntax }) => syntax === 'nasm')) {
+        const grammar = readGrammar(name);
+        const sets = new GrammarSets(grammar);
+        for (const [rule, body] of Object.entries(grammar.rules)) {
+            const trailing = JSON.stringify(body).includes('"_trailing_argument"');
+            for (const item of afterBlanks(body)) {
+                lists++;
+                if (!trailing && !sets.firstOf(item).externals.has('_brace_open')) {
+                    failures.push(`${name}: ${rule}`);
+                }
+            }
+        }
+    }
+    assert.deepStrictEqual(failures, []);
+    assert.ok(lists > 0);
+});
+
 const OPEN_BLOCKS: Record<string, string> = {
     gas: '.if A\n    .rept 2\n    nop\n    ',
     nasm: 'f:\n    nop\n    ',
@@ -573,7 +670,8 @@ test('any character typed on the last line of a file keeps the blocks around it'
 test('a line being typed in a corpus example never changes how any other line parses', () => {
     const failures: string[] = [];
     for (const language of manifest.languages) {
-        for (const [label, text] of corpusExamples(language)) {
+        for (const [label, input] of corpusExamples(language)) {
+            const text = `${input}\nnop\n`;
             failures.push(...typingFailures(language.grammar, label, text));
         }
     }

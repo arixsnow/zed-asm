@@ -35,9 +35,6 @@
 (macro_call
     function: (identifier) @function.special)
 
-(macro_reference
-    name: (identifier) @function.special)
-
 (label
     name: (concatenation
         (identifier) @function.definition))

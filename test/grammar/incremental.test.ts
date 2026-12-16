@@ -6,8 +6,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { emptyDir, ROOT } from '../../scripts/lib/files.ts';
-import { languageArgs, run } from '../../scripts/lib/grammars.ts';
+import { languageArgs, run, runAsync } from '../../scripts/lib/grammars.ts';
 import { manifest } from '../../scripts/lib/manifest.ts';
+import { inParallel } from '../../scripts/lib/parallel.ts';
 import { fixtures } from '../../scripts/verify-fixtures.ts';
 import { treeText } from '../lib/parse.ts';
 
@@ -84,4 +85,100 @@ test('an edited fixture parses to the tree a fresh parse of the edited text give
         }
     }
     assert.deepStrictEqual(failures, []);
+});
+
+const LINE_ENDS: Record<string, string[]> = {
+    gas: ['a:', '1:', '"q":', 'L(a):', 'nop;', 'nop %%', 'a: ;', 'a: /* c */', 'a: b:', '.if X'],
+    nasm: ['a:', '.a:', 'a', '%%a:', 'struc s\na:', 'struc s\n.a:', 'f(y):'],
+};
+const LINE_STARTS: Record<string, string[]> = {
+    gas: ['#define X 1', '#include "x"', '#if X\nnop\n#endif', '# c', '/ c', '// c', '@ c', '; c'],
+    nasm: ['; c', '%define X 1', '%if X\nnop\n%endif'],
+};
+
+test('a line joined to the line before it parses to the tree a fresh parse gives', async () => {
+    const cases = manifest.languages.flatMap(({ grammar, syntax }) => {
+        const directory = join(ROOT, '.build', 'line-joins', grammar);
+        emptyDir(directory);
+        return LINE_ENDS[syntax].flatMap((end) =>
+            LINE_STARTS[syntax].flatMap((start) =>
+                ['', '    '].map((indent) => ({ grammar, directory, end, line: indent + start }))
+            )
+        ).map((item, index) => {
+            const { end, line } = item;
+            const before = join(directory, `${index}-before.s`);
+            const after = join(directory, `${index}-after.s`);
+            writeFileSync(before, `${end}\n${line}\nnop\n`);
+            writeFileSync(after, `${end}${line}\nnop\n`);
+            return { ...item, before, after };
+        });
+    });
+    const results = await inParallel(cases, async ({ grammar, before, after, end, line }) => {
+        const args = ['parse', ...languageArgs(grammar)];
+        const edited = await runAsync('tree-sitter', [
+            ...args,
+            before,
+            '--edits',
+            `${end.length} 1 `,
+        ]);
+        const fresh = await runAsync('tree-sitter', [...args, after]);
+        const [fromEdit] = trees(edited.output);
+        const [fromText] = trees(fresh.output);
+        assert.ok(fromEdit !== undefined && fromText !== undefined, `${grammar}: ${edited.output}`);
+        return {
+            label: `${grammar}: ${JSON.stringify(end)} joined with ${JSON.stringify(line)}`,
+            valid: !/\((ERROR|MISSING)/.test(fromText),
+            same: fromEdit === fromText,
+        };
+    });
+    const valid = results.filter((result) => result.valid);
+    assert.ok(valid.length > 0);
+    assert.deepStrictEqual(valid.filter(({ same }) => !same).map(({ label }) => label), []);
+});
+
+const TYPED: Record<string, { text: string; at: number; deleted: number; typed: string }[]> = {
+    gas: [],
+    nasm: [
+        { text: '%%l db ', at: 7, deleted: 0, typed: ':' },
+        { text: '%%l db\t0\n', at: 7, deleted: 2, typed: ':' },
+    ],
+};
+
+test('a character typed into a line parses to the tree a fresh parse gives', async () => {
+    const cases = manifest.languages.flatMap(({ grammar, syntax }) => {
+        const directory = join(ROOT, '.build', 'typed-edits', grammar);
+        emptyDir(directory);
+        return TYPED[syntax].map((item, index) => {
+            const before = join(directory, `${index}-before.s`);
+            const after = join(directory, `${index}-after.s`);
+            writeFileSync(before, item.text);
+            writeFileSync(
+                after,
+                item.text.slice(0, item.at) + item.typed + item.text.slice(item.at + item.deleted),
+            );
+            return { grammar, before, after, ...item };
+        });
+    });
+    assert.ok(cases.length > 0);
+    const results = await inParallel(
+        cases,
+        async ({ grammar, before, after, at, deleted, typed, text }) => {
+            const args = ['parse', ...languageArgs(grammar)];
+            const edited = await runAsync('tree-sitter', [
+                ...args,
+                before,
+                '--edits',
+                `${at} ${deleted} ${typed}`,
+            ]);
+            const fresh = await runAsync('tree-sitter', [...args, after]);
+            const [fromEdit] = trees(edited.output);
+            const [fromText] = trees(fresh.output);
+            assert.ok(
+                fromEdit !== undefined && fromText !== undefined,
+                `${grammar}: ${edited.output}`,
+            );
+            return fromEdit === fromText ? [] : [`${grammar}: ${JSON.stringify(text)} at ${at}`];
+        },
+    );
+    assert.deepStrictEqual(results.flat(), []);
 });

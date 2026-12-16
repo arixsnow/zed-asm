@@ -945,7 +945,7 @@ ldr r0, =sym(TLSGD)
   (repeat_block
     parameter: (identifier)
     value: (identifier)
-    value: (parenthesized_expression
+    value: (argument_list
       (integer))
     body: (body)))
 

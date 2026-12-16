@@ -29,38 +29,91 @@ function plain(...names: string[]) {
     return keywords(Object.fromEntries(names.map((name) => [name, []])));
 }
 
-test('gnuDirectives shapes a word by its handlers and its table', () => {
+test('gnuDirectives shapes a word by the forms of its handlers, joined', () => {
     const names = keywords({
-        '.att_syntax': [],
-        '.else': ['llvm:DK_ELSE'],
-        '.foo': ['binutils:s_foo'],
-        '.if': ['binutils:s_if', 'llvm:DK_IF'],
-        '.req': [],
+        '.align': [
+            'llvm:handler:ARMAsmParser::parseDirectiveAlign',
+            'llvm:handler:AsmParser::parseDirectiveAlign(DK_ALIGN)',
+        ],
+        '.altmacro': [
+            'binutils:read.c:s_altmacro(1)',
+            'llvm:handler:AsmParser::parseDirectiveAltmacro(DK_ALTMACRO)',
+        ],
+        '.extern': [
+            'binutils:read.c:s_ignore(0)',
+            'llvm:handler:AsmParser::parseStatement(DK_EXTERN)',
+        ],
+        '.globl': [
+            'binutils:read.c:s_globl(0)',
+            'llvm:handler:AsmParser::parseDirectiveSymbolAttribute(DK_GLOBL)',
+        ],
+        '.ltorg': [
+            'binutils:tc-aarch64.c:s_ltorg(0)',
+            'llvm:handler:AArch64AsmParser::parseDirectiveLtorg',
+        ],
+        '.req': ['binutils:tc-aarch64.c:s_req(0)'],
+        '.thumb_func': [
+            'binutils:tc-arm.c:s_thumb_func(0)',
+            'llvm:handler:ARMAsmParser::parseDirectiveThumbFunc',
+        ],
+        '.tlsdesccall': [
+            'binutils:tc-aarch64.c:s_tlsdesccall(0)',
+            'llvm:handler:AArch64AsmParser::parseDirectiveTLSDescCall',
+        ],
     });
-    assert.deepStrictEqual(shapedRows(gnuDirectives(names, 'x86')), [
-        ['.att_syntax', 'ATT_SYNTAX', []],
-        ['.else', 'ELSE', []],
-        ['.foo', 'GENERIC_DIRECTIVE', []],
-        ['.if', 'IF_OPEN', []],
-        ['.req', 'GENERIC_DIRECTIVE', ['WORD_NAMES_ASSIGNMENT']],
-    ]);
-    assert.deepStrictEqual(shapedRows(gnuDirectives(names, 'arm')), [
-        ['.att_syntax', 'GENERIC_DIRECTIVE', []],
-        ['.else', 'ELSE', []],
-        ['.foo', 'GENERIC_DIRECTIVE', []],
-        ['.if', 'IF_OPEN', []],
+    assert.deepStrictEqual(shapedRows(gnuDirectives(names)), [
+        ['.align', 'OPTIONAL_EXPRESSIONS_DIRECTIVE', []],
+        ['.altmacro', 'ALTMACRO', []],
+        ['.extern', 'TEXT_DIRECTIVE', []],
+        ['.globl', 'NAMES_DIRECTIVE', []],
+        ['.ltorg', 'REST_DIRECTIVE', []],
         ['.req', 'REGISTER_ALIAS_WORD', ['WORD_NAMES_ASSIGNMENT']],
+        ['.thumb_func', 'OPTIONAL_NAME_DIRECTIVE', []],
+        ['.tlsdesccall', 'EXPRESSIONS_DIRECTIVE', []],
     ]);
 });
 
-test('gnuDirectives stops on a word with two shapes', () => {
+test('gnuDirectives takes the form of a handler argument before the form of its handler', () => {
+    const names = keywords({
+        '.cfi_offset': ['binutils:dw2gencfi.c:dot_cfi(DW_CFA_offset)'],
+        '.cfi_remember_state': ['binutils:dw2gencfi.c:dot_cfi(DW_CFA_remember_state)'],
+        '.stabn': ["binutils:stabs.c:s_stab('n')"],
+        '.stabs': ["binutils:stabs.c:s_stab('s')"],
+    });
+    assert.deepStrictEqual(shapedRows(gnuDirectives(names)), [
+        ['.cfi_offset', 'REGISTERS_DIRECTIVE', []],
+        ['.cfi_remember_state', 'NONE_DIRECTIVE', []],
+        ['.stabn', 'EXPRESSIONS_DIRECTIVE', []],
+        ['.stabs', 'STRING_EXPRESSIONS_DIRECTIVE', []],
+    ]);
+});
+
+test('gnuDirectives stops on a handler without a form and on forms nothing joins', () => {
     assertThrowsIncluding(
-        () => gnuDirectives(keywords({ '.x': ['binutils:s_if', 'binutils:s_else'] }), 'x86'),
-        '.x has the conflicting shapes ELSE, IF_OPEN',
+        () => gnuDirectives(keywords({ '.x': ['binutils:read.c:s_unknown(0)'] })),
+        '.x: the handler read.c:s_unknown(0) has no form',
     );
     assertThrowsIncluding(
-        () => gnuDirectives(keywords({ '.file': ['binutils:s_if'] }), 'x86'),
-        '.file has the conflicting shapes',
+        () => gnuDirectives(keywords({ '.x': ['yasm:directive'] })),
+        '.x: yasm:directive names no directive handler',
+    );
+    assertThrowsIncluding(
+        () => gnuDirectives(keywords({ '.x': [] })),
+        '.x has no handler',
+    );
+    assertThrowsIncluding(
+        () =>
+            gnuDirectives(
+                keywords({ '.x': ['binutils:cond.c:s_if(0)', 'binutils:cond.c:s_else(0)'] }),
+            ),
+        '.x: no one form takes ELSE, IF_OPEN',
+    );
+    assertThrowsIncluding(
+        () =>
+            gnuDirectives(
+                keywords({ '.x': ['binutils:cond.c:s_if(0)', 'binutils:read.c:s_ignore(0)'] }),
+            ),
+        '.x: no one form takes IF_OPEN, TEXT_DIRECTIVE',
     );
 });
 

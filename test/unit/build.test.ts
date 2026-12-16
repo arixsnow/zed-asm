@@ -334,24 +334,27 @@ test("the tooling reads each dialect's quote, comment, join and block rules from
         '.rep',
         '.rept',
     ]);
-    assert.deepStrictEqual(named('IF_OPEN'), [
-        '.if',
-        '.ifb',
-        '.ifc',
-        '.ifdef',
-        '.ifeq',
-        '.ifeqs',
-        '.ifge',
-        '.ifgt',
-        '.ifle',
-        '.iflt',
-        '.ifnb',
-        '.ifnc',
-        '.ifndef',
-        '.ifne',
-        '.ifnes',
-        '.ifnotdef',
-    ]);
+    assert.deepStrictEqual(
+        named('IF_OPEN', 'IF_NAME_OPEN', 'IF_TEXT_OPEN', 'IF_COMPARE_OPEN', 'IF_STRINGS_OPEN'),
+        [
+            '.if',
+            '.ifb',
+            '.ifc',
+            '.ifdef',
+            '.ifeq',
+            '.ifeqs',
+            '.ifge',
+            '.ifgt',
+            '.ifle',
+            '.iflt',
+            '.ifnb',
+            '.ifnc',
+            '.ifndef',
+            '.ifne',
+            '.ifnes',
+            '.ifnotdef',
+        ],
+    );
     assert.deepStrictEqual(named('ELSEIF', 'ELSE'), ['.else', '.elsec', '.elseif']);
     assert.deepStrictEqual(named('MACRO_CLOSE', 'CONDITIONAL_CLOSE', 'REPEAT_CLOSE'), [
         '.endc',

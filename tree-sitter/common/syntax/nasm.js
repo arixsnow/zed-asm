@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-const { commaList } = require('../core.js');
+const { commaList, labelLine } = require('../core.js');
 
 function argumentList($, name, value = $._intel_expression) {
     const argument = field(name, value);
@@ -43,12 +43,13 @@ function conditionHeaders([generic, macro, raw], keyword) {
     ];
 }
 
-module.exports = () => ({
-    conflicts: [
-        ($) => [$._parenthesized_float, $._intel_operand],
-        ($) => [$._intel_parenthesized, $._intel_operand],
-    ],
+function macroValue($, piece, run) {
+    return prec.left(choice(piece, alias(run, $.argument)));
+}
+
+module.exports = (ctx) => ({
     rules: {
+        _parameter_flag: () => token(/\/[ \t]*[A-Za-z]+/),
         _name: ($) => choice($._symbol, $._macro_token),
         _macro_token: ($) => choice($._macro_leaf, $.concatenation),
         _macro_leaf: ($) =>
@@ -58,54 +59,88 @@ module.exports = () => ({
                 $.context_local,
                 $.macro_expansion,
             ),
-        _macro_arguments: ($) =>
-            seq(
-                field('argument', $._macro_value),
-                repeat(seq(',', choice(field('argument', $._macro_value), $._missing_operand))),
-            ),
-        _macro_value: ($) => choice($._macro_item, alias($._macro_items, $.argument)),
-        _macro_items: ($) => seq($._macro_item, repeat1(seq($._blank, $._macro_item))),
-        _macro_item: ($) =>
+        _macro_punctuation: () => choice(...'-+*/%&|^~!<>=?:#@'),
+        _macro_backslash: () => token(prec(-1, '\\')),
+        _macro_piece: ($) =>
             choice(
-                $._intel_operand,
+                $._name,
                 alias($._pp_number, $.identifier),
+                alias($._register, $.register),
+                $.operand_type,
+                alias($._prefix_word, $.prefix),
+                $.special_symbol,
+                $.decorator,
+                $.integer,
+                $.float,
+                $.string,
+                $.location_counter,
+                $.section_start,
+                $._macro_punctuation,
+                $._macro_backslash,
+            ),
+        _macro_start: ($) => choice($._macro_piece, '(', ')', '[', ']', '}'),
+        _macro_run: ($) => choice($._macro_start, '{'),
+        _macro_run_value: ($) => prec.left(seq($._macro_start, repeat1($._macro_run))),
+        _macro_value: ($) =>
+            choice(
                 alias($._brace_group, $.argument_list),
-                alias($._parenthesized_group, $.argument_list),
-                $.macro_reference,
+                macroValue($, $._macro_start, $._macro_run_value),
+            ),
+        _macro_arguments: ($) =>
+            choice(
+                seq(
+                    field('argument', $._macro_value),
+                    repeat(seq(',', optional(field('argument', $._macro_value)))),
+                ),
+                repeat1(seq(',', optional(field('argument', $._macro_value)))),
             ),
         _pp_number: ($) =>
             seq(alias(choice($.integer, $.float), 'number'), alias($._glued_text, 'text')),
-        _parenthesized_group: ($) =>
-            prec.dynamic(
-                -1,
-                seq('(', valueList($, $._macro_value), choice(')', $._unclosed_arguments)),
+        _call_piece: ($) =>
+            choice(
+                $._macro_piece,
+                '[',
+                ']',
+                alias($._call_group, $.argument_list),
+                alias($._brace_group, $.argument_list),
+            ),
+        _call_run_value: ($) => prec.left(seq($._call_piece, repeat1($._call_piece))),
+        _call_value: ($) => macroValue($, $._call_piece, $._call_run_value),
+        _call_group: ($) =>
+            seq(
+                '(',
+                repeat(choice($._call_piece, ',')),
+                choice(')', $._unclosed_run),
             ),
         argument_list: ($) =>
             seq(
                 $._call_arguments,
                 '(',
-                valueList($, $._macro_value),
-                choice(')', $._unclosed_arguments),
+                valueList($, $._call_value),
+                choice(')', $._unclosed_run),
             ),
         _statement_arguments: ($) =>
             seq(
                 $._statement_call,
                 '(',
-                valueList($, $._macro_value),
-                choice(')', $._unclosed_arguments),
+                valueList($, $._call_value),
+                choice(')', $._unclosed_run),
             ),
         _brace_group: ($) =>
             seq(
                 alias($._brace_open, '{'),
-                valueList($, $._macro_value),
-                choice('}', $._unclosed_brace),
-            ),
-        macro_reference: ($) =>
-            seq(
-                field('name', $._name),
-                alias($._reference_colon, ':'),
-                optional(field('parameters', $.argument_list)),
-                optional(seq(alias($._reference_colon, ':'), field('count', $._intel_expression))),
+                repeat(
+                    choice(
+                        $._macro_piece,
+                        ',',
+                        '(',
+                        ')',
+                        '[',
+                        ']',
+                        alias($._brace_group, $.argument_list),
+                    ),
+                ),
+                choice('}', $._unclosed_run),
             ),
         _macro_statement: ($) =>
             choice(
@@ -113,6 +148,51 @@ module.exports = () => ({
                 alias($._call_statement, $.macro_call),
             ),
         parameter_count: ($) => seq(token(/[0-9]+(-([0-9]+|\*))?\+?/), optional($._list_word)),
+        line_marker: ($) =>
+            choice(
+                seq(
+                    field(
+                        'directive',
+                        alias(choice($._line_mark, $._preproc_line), $.preproc_directive),
+                    ),
+                    choice(
+                        seq(
+                            field('line', $.integer),
+                            optional(
+                                seq(
+                                    field(
+                                        'operator',
+                                        choice(token.immediate('+'), token.immediate('-')),
+                                    ),
+                                    field(
+                                        'increment',
+                                        alias(
+                                            token.immediate(
+                                                new RegExp(ctx.lexical.numbers()[0].form),
+                                            ),
+                                            $.integer,
+                                        ),
+                                    ),
+                                ),
+                            ),
+                            optional(
+                                choice(
+                                    seq(
+                                        field('file', $.string),
+                                        optional(field('flags', $.preproc_argument)),
+                                    ),
+                                    field('file', alias($._line_file, $.preproc_argument)),
+                                ),
+                            ),
+                        ),
+                        $._missing_argument,
+                    ),
+                ),
+                seq(
+                    field('directive', alias($._line_text_mark, $.preproc_directive)),
+                    optional(field('argument', $.preproc_argument)),
+                ),
+            ),
         preproc_line: ($) =>
             choice(
                 seq(
@@ -121,7 +201,7 @@ module.exports = () => ({
                 ),
                 seq(
                     field('directive', alias($._preproc_include, $.preproc_directive)),
-                    choice(field('argument', $.string), $._missing_argument),
+                    choice(field('argument', choice($.string, $._name)), $._missing_argument),
                 ),
                 seq(
                     field('directive', alias($._preproc_macro, $.preproc_directive)),
@@ -135,8 +215,16 @@ module.exports = () => ({
                     optional(
                         seq(
                             field('name', $._name),
-                            optional(field('parameters', $.preproc_params)),
-                            optional(field('value', $.preproc_argument)),
+                            choice(
+                                seq(
+                                    optional(field('parameters', $.preproc_params)),
+                                    optional(field('value', $.preproc_argument)),
+                                ),
+                                field(
+                                    'parameters',
+                                    alias($._unclosed_preproc_params, $.preproc_params),
+                                ),
+                            ),
                         ),
                     ),
                 ),
@@ -197,6 +285,7 @@ module.exports = () => ({
                                 choice(alias($._raw_word, $.identifier), $.keyword_argument),
                             ),
                         ),
+                        optional(field('argument', alias($._bare_keyword, $.keyword_argument))),
                     ),
                 ),
             ),
@@ -211,7 +300,7 @@ module.exports = () => ({
                 optional(
                     seq(
                         repeat1(field('argument', $.symbol_type)),
-                        repeat(seq($._blank, field('argument', $._intel_expression))),
+                        repeat(seq($._blank, field('argument', $._standard_argument))),
                     ),
                 ),
             ),
@@ -291,7 +380,7 @@ module.exports = () => ({
             seq(
                 repeat(seq(field('argument', $._data_argument), ',')),
                 choice(
-                    seq(choice(field('argument', $._data_value), $._missing_argument), ')'),
+                    seq(field('argument', $._data_value), ')'),
                     seq(optional(field('argument', $._data_argument)), $._unclosed_arguments),
                 ),
             ),
@@ -348,9 +437,10 @@ module.exports = () => ({
             ),
         _structure_items: ($) =>
             seq(
-                choice($._newline, $._separator, $._end),
-                repeat(choice($._item, alias($._global_label, $.label))),
+                $._line_end,
+                repeat(choice($._item, $._structure_label)),
             ),
+        _structure_label: ($) => labelLine($, alias($._global_label, $.label), ctx.lexical),
         structure: ($) =>
             seq(
                 $._struc_header,
@@ -439,6 +529,7 @@ module.exports = () => ({
             ($) => $.assignment,
             ($) => $.preproc_line,
             ($) => $.preproc_define,
+            ($) => $.line_marker,
             ($) => $.field_initializer,
         ],
         _mnemonic: [($) => $._macro_token],
@@ -494,7 +585,7 @@ module.exports = () => ({
         _preproc_parameter: [
             ($) =>
                 repeat1(
-                    choice('=', '&', '&&', '!', '+', $.identifier, token(/\/[ \t]*[A-Za-z]+/)),
+                    choice('=', '&', '&&', '!', '+', $.identifier, $._parameter_flag),
                 ),
         ],
         _preproc_parameter_list: [
@@ -519,10 +610,7 @@ module.exports = () => ({
         ],
         string: [($) => $._quoted_string],
         _keyword_name: [($) => alias($._raw_word, $.identifier)],
-        _keyword_value: [
-            ($) => field('value', $._intel_expression),
-            ($) => $._missing_argument,
-        ],
+        _keyword_value: [($) => field('value', $._intel_expression)],
         symbol_type: [
             ($) =>
                 seq(

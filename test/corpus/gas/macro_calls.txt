@@ -20,9 +20,9 @@ X(loop):
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (binary_expression
-          left: (identifier)
-          right: (integer)))))
+        argument: (argument
+          (identifier)
+          (integer)))))
   (directive
     name: (directive_name)
     argument: (macro_call
@@ -62,38 +62,6 @@ ENTRY (memcpy)
     function: (identifier)
     arguments: (argument_list
       argument: (identifier))))
-
-================================================================================
-A parenthesized group is one macro argument, its items separated by commas or blanks
-================================================================================
-
-m (a, b), c
-m x, (a b)
-m x, (1)
-
---------------------------------------------------------------------------------
-
-(source_file
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (argument_list
-        argument: (identifier)
-        argument: (identifier))
-      argument: (identifier)))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (identifier)
-      argument: (argument_list
-        argument: (identifier)
-        argument: (identifier))))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (identifier)
-      argument: (parenthesized_expression
-        (integer)))))
 
 ================================================================================
 A macro call being typed keeps to its own line
@@ -148,12 +116,12 @@ A macro named with a dot, its dotted parameters and their references
       argument: (integer))))
 
 ================================================================================
-A C macro argument is a run of items, with labels where a statement starts
+A C macro argument is a token run, colons included
 ================================================================================
 
 WRAP(1: nop)
 WRAP(done : nop, 2f)
-WRAP(L(next): nop)
+WRAP(N(next): nop)
 
 --------------------------------------------------------------------------------
 
@@ -162,30 +130,26 @@ WRAP(L(next): nop)
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (label
-          name: (numeric_label))
+        (integer)
         (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (label
-          name: (identifier))
+        (identifier)
         (identifier))
       argument: (numeric_label)))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (label
-          name: (macro_call
-            function: (identifier)
-            arguments: (argument_list
-              argument: (identifier))))
+        (identifier)
+        (argument_list
+          (identifier))
         (identifier)))))
 
 ================================================================================
-A blank before an operator glued to its operand starts the next item, a spaced operator is binary
+Blanks and operators stay inside a C macro argument
 ================================================================================
 
 SPLIT(n + 1, n -1, n - 1)
@@ -196,16 +160,15 @@ SPLIT(n + 1, n -1, n - 1)
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (identifier)
-        right: (integer))
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (integer)))
-      argument: (binary_expression
-        left: (identifier)
-        right: (integer)))))
+        (integer))
+      argument: (argument
+        (identifier)
+        (integer))
+      argument: (argument
+        (identifier)
+        (integer)))))
 
 ================================================================================
 A digit word that no assembler number takes is a name
@@ -221,9 +184,9 @@ TAG(28bytes, 1f, 0x1e+2, 1.5)
     arguments: (argument_list
       argument: (identifier)
       argument: (numeric_label)
-      argument: (binary_expression
-        left: (integer)
-        right: (integer))
+      argument: (argument
+        (integer)
+        (integer))
       argument: (float))))
 
 ================================================================================
@@ -236,8 +199,6 @@ X(a, (b +
    c))
 .quad F(1,
   2)
-WRAP(nop
-ret)
 nop
 
 --------------------------------------------------------------------------------
@@ -249,18 +210,16 @@ nop
       argument: (identifier)
       argument: (identifier)
       argument: (argument
-        (label
-          name: (identifier))
+        (identifier)
         (identifier)
         (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
-      argument: (parenthesized_expression
-        (binary_expression
-          left: (identifier)
-          right: (identifier)))))
+      argument: (argument_list
+        (identifier)
+        (identifier))))
   (directive
     name: (directive_name)
     argument: (macro_call
@@ -268,22 +227,18 @@ nop
       arguments: (argument_list
         argument: (integer)
         argument: (integer))))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (argument
-        (identifier)
-        (identifier))))
   (instruction
     mnemonic: (mnemonic)))
 
 ================================================================================
-A C macro call being typed takes the lines after it up to a closing parenthesis
+A C macro call ends at a line end that no comma or operator ends
 ================================================================================
 
-WRAP(a,
+WRAP(a
 nop
-)
+m (
+nop
+F(1, (2
 nop
 
 --------------------------------------------------------------------------------
@@ -292,8 +247,20 @@ nop
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (identifier)
       argument: (identifier)))
+  (instruction
+    mnemonic: (mnemonic))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list))
+  (instruction
+    mnemonic: (mnemonic))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (integer)
+      argument: (argument_list
+        (integer))))
   (instruction
     mnemonic: (mnemonic)))
 

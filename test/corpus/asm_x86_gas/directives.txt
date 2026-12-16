@@ -1,0 +1,90 @@
+================================================================================
+After a rest-form directive the line goes on with a statement or a label
+================================================================================
+
+.code64 nop
+.eject
+.previous x: ret
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name))
+  (instruction
+    mnemonic: (mnemonic))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name))
+  (label_block
+    label: (label
+      name: (identifier))
+    (instruction
+      mnemonic: (mnemonic))))
+
+================================================================================
+.insn takes an encoding, an opcode, a ModRM or register marker and operands
+================================================================================
+
+.insn VEX.L0.0F.W0 0x58, %xmm1, %xmm2, %xmm3
+.insn 0x0f/3, %eax
+.insn 0x50+r, %eax
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (integer)
+    operand: (register)
+    operand: (register)
+    operand: (register))
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (identifier)
+    operand: (register))
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (identifier)
+    operand: (register)))
+
+================================================================================
+x86 registers in CFI and SEH directives, and SEH handler flags
+================================================================================
+
+.cfi_offset %rbp, -16
+.seh_pushreg %rbp
+.seh_savereg %rbx, 16
+.seh_handler h, @except, @unwind
+.seh_pushframe @code
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (register)
+    argument: (unary_expression
+      argument: (integer)))
+  (directive
+    name: (directive_name)
+    argument: (register))
+  (directive
+    name: (directive_name)
+    argument: (register)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type
+      (identifier))
+    argument: (symbol_type
+      (identifier)))
+  (directive
+    name: (directive_name)
+    argument: (symbol_type
+      (identifier))))

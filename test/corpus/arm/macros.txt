@@ -132,12 +132,12 @@ A macro argument may stand where only a register may
         operand: (register)))))
 
 ================================================================================
-Literal text, an argument closed by an apostrophe and an indexed dot name
+Literal text, and a macro argument before a character constant
 ================================================================================
 
 .macro m a
 nop\(lit)
-add_carry \a'x, .b[15], 8
+add_carry \a'x, 8
 .endm
 
 --------------------------------------------------------------------------------
@@ -155,10 +155,7 @@ add_carry \a'x, .b[15], 8
       (macro_call
         function: (identifier)
         arguments: (argument_list
-          argument: (concatenation
+          argument: (argument
             (macro_argument)
-            (identifier))
-          argument: (indexed_register
-            register: (identifier)
-            index: (integer))
+            (char))
           argument: (integer))))))

@@ -39,9 +39,9 @@ m a, b c
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (integer)
-        right: (integer))))
+      argument: (argument
+        (integer)
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -129,35 +129,33 @@ add_sh r2, r2, r4, asr r3
     arguments: (argument_list
       argument: (argument
         (register)
-        (immediate
-          value: (integer)))))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (binary_expression
-        left: (integer)
-        right: (integer))))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (argument
-        (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (integer)
-        (parenthesized_expression
+        (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (integer)
+        (argument_list
           (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (macro_call
-        function: (identifier)
-        arguments: (argument_list
-          argument: (integer)))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -167,30 +165,28 @@ add_sh r2, r2, r4, asr r3
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
-      argument: (memory_operand
-        operand: (identifier))))
+      argument: (argument_list
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (writeback
-        register: (register))))
-  (macro_call
-    function: (identifier)
-    arguments: (argument_list
-      argument: (register)
-      argument: (shift
-        operator: (shift_operator)
-        amount: (immediate
-          value: (integer)))))
+      argument: (argument
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (register)
+      argument: (argument
+        (identifier)
+        (integer))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
       argument: (register)
       argument: (register)
-      argument: (shift
-        operator: (shift_operator)
-        amount: (register))))
+      argument: (register)
+      argument: (identifier)
+      argument: (register)))
   (macro_definition
     name: (identifier)
     parameter: (parameter
@@ -199,15 +195,13 @@ add_sh r2, r2, r4, asr r3
       name: (identifier)
       default: (argument
         (integer)
-        (immediate
-          value: (integer))))
+        (integer)))
     body: (body))
   (repeat_block
     parameter: (identifier)
     value: (argument
       (register)
-      (immediate
-        value: (integer)))
+      (integer))
     body: (body)))
 
 ================================================================================
@@ -230,8 +224,7 @@ m .b[15]
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -256,7 +249,7 @@ m .b[15]
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (parenthesized_expression
+        (argument_list
           (identifier))
         (identifier))))
   (macro_call
@@ -264,14 +257,14 @@ m .b[15]
     arguments: (argument_list
       argument: (argument
         (register)
-        (immediate
-          value: (integer)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (indexed_register
-        register: (identifier)
-        index: (integer)))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (integer))))))
 
 ================================================================================
 An argument that starts with a quote ends at its closing quote, as GNU as reads it
@@ -299,13 +292,13 @@ m a="x"b="y"
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (parenthesized_expression
+      argument: (argument_list
         (integer))))
   (macro_call
     function: (identifier)
@@ -337,7 +330,7 @@ m a="x"b="y"
     body: (body)))
 
 ================================================================================
-A memory operand in a macro argument may join blank-separated elements
+Brackets group blank-separated text in a macro argument, and a comma inside them ends it
 ================================================================================
 
 m [a b]
@@ -352,31 +345,28 @@ ldr x0, [x1, x2]
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (argument
-          (identifier)
-          (identifier)))))
+      argument: (argument_list
+        (identifier)
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (argument
-          (identifier)
-          (unary_expression
-            argument: (identifier))))))
+      argument: (argument_list
+        (identifier)
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (register)
-        operand: (immediate
-          value: (integer)))))
+      argument: (argument_list
+        (register))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (memory_operand
-        operand: (register))))
+      argument: (argument_list
+        (register))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)
@@ -421,9 +411,9 @@ m x0, :lo12:sym
     function: (identifier)
     arguments: (argument_list
       argument: (register)
-      argument: (relocation
-        specifier: (identifier)
-        value: (identifier))))
+      argument: (argument
+        (identifier)
+        (identifier))))
   (repeat_block
     parameter: (identifier)
     value: (argument
@@ -550,7 +540,8 @@ m %function
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (symbol_type))))
+      argument: (argument
+        (identifier)))))
 
 ================================================================================
 A register glued to a macro argument, a label named by an argument and a register range as an argument
@@ -626,23 +617,56 @@ m a-b, 1-2
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (register_range
-        start: (register)
-        end: (register))
+      argument: (argument
+        (register)
+        (register))
       argument: (identifier)))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (register_range
-        start: (register)
-        end: (register))
+      argument: (argument
+        (register)
+        (register))
       argument: (identifier)))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (identifier)
-        right: (identifier))
-      argument: (binary_expression
-        left: (integer)
-        right: (integer)))))
+      argument: (argument
+        (identifier)
+        (identifier))
+      argument: (argument
+        (integer)
+        (integer)))))
+
+================================================================================
+A comma ends a macro argument even inside parentheses, as GNU as reads it
+================================================================================
+
+m (a, b), c
+m x, (a b)
+m x, (1)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        (identifier))
+      argument: (argument
+        (identifier))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (integer)))))

@@ -1,5 +1,5 @@
 ================================================================================
-An instruction word alone in the first argument of a call that is the mnemonic is a mnemonic
+A C macro call before the operands is the mnemonic, and its arguments are token runs
 ================================================================================
 
 W(ldr) x3, [x1, #-4]!
@@ -15,7 +15,7 @@ W(F(x)) x0
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (register)
     operand: (memory_operand
       operand: (register)
@@ -26,7 +26,7 @@ W(F(x)) x0
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (register)
     operand: (memory_operand
       operand: (register)))
@@ -48,8 +48,8 @@ W(F(x)) x0
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (macro_call
-          function: (identifier)
-          arguments: (argument_list
-            argument: (identifier)))))
+        argument: (argument
+          (identifier)
+          (argument_list
+            (identifier)))))
     operand: (register)))

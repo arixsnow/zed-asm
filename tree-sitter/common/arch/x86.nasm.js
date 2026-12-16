@@ -74,8 +74,13 @@ module.exports = (ctx) => {
                         field('condition', $._intel_expression),
                         alias($._conditional_question, '?'),
                         field('consequence', $._intel_expression),
-                        alias($._conditional_colon, ':'),
-                        field('alternative', $._intel_expression),
+                        choice(
+                            seq(
+                                alias($._conditional_colon, ':'),
+                                field('alternative', $._intel_expression),
+                            ),
+                            $._unclosed_question,
+                        ),
                     ),
                 ),
             relocation: ($) =>

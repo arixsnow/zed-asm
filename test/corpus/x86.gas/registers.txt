@@ -214,6 +214,5 @@ m $7 %rax
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (immediate
-        value: (integer))
+      argument: (identifier)
       argument: (register))))

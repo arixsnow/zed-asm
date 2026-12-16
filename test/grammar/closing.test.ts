@@ -23,7 +23,7 @@ const POSITIONS: Position[] = [
     {
         name: 'after a comma in directive arguments',
         token: '_missing_argument',
-        prefix: '.word a, ',
+        prefix: '.section a, ',
         syntax: 'gas',
     },
     {
@@ -57,24 +57,48 @@ const POSITIONS: Position[] = [
         syntax: 'gas',
     },
     { name: 'after an operator', token: '_missing_expression', prefix: 'mov r0, 1 + ' },
+    {
+        name: 'after a comma in directive expressions',
+        token: '_missing_expression',
+        prefix: '.word a, ',
+        syntax: 'gas',
+    },
     { name: 'after a blank between operands', token: '_missing_operand', prefix: 'm a ' },
-    {
-        name: 'after a keyword argument name',
-        token: '_missing_operand',
-        prefix: 'm k= ',
-        syntax: 'gas',
-    },
-    {
-        name: 'after a parameter default sign',
-        token: '_missing_operand',
-        prefix: '.macro m a= ',
-        syntax: 'gas',
-    },
     {
         name: 'after a blank between repeat values',
         token: '_missing_operand',
         prefix: '.irp r a ',
         dialects: ['AUTO', 'ARM', 'X86_GAS'],
+    },
+    {
+        name: 'after a C macro parameter parenthesis',
+        token: '_unclosed_parameters',
+        prefix: '#define F( ',
+        syntax: 'gas',
+    },
+    {
+        name: 'after a C macro parameter',
+        token: '_unclosed_parameters',
+        prefix: '#define F(x ',
+        syntax: 'gas',
+    },
+    {
+        name: 'after a C macro parameter comma',
+        token: '_missing_parameter',
+        prefix: '#define F(x, ',
+        syntax: 'gas',
+    },
+    {
+        name: 'after a NASM macro parameter',
+        token: '_unclosed_parameters',
+        prefix: '%define F(x ',
+        syntax: 'nasm',
+    },
+    {
+        name: 'after the consequence of a conditional',
+        token: '_unclosed_question',
+        prefix: 'mov eax, a ? b ',
+        syntax: 'nasm',
     },
     { name: 'inside a parenthesis', token: '_unclosed', prefix: 'mov r0, (a ' },
     { name: 'inside a parenthesis after a number', token: '_unclosed', prefix: 'mov r0, (1 ' },
@@ -428,25 +452,8 @@ const POSITIONS: Position[] = [
 ];
 
 const SCANNED: Record<string, string> = { gas: '/#@;', nasm: ';' };
-const CLOSING = new Set([
-    '_missing_operand',
-    '_missing_label_operand',
-    '_missing_argument',
-    '_missing_register_argument',
-    '_missing_element',
-    '_missing_expression',
-    '_missing_name',
-    '_missing_identifier',
-    '_missing_symbol',
-    '_missing_relocation',
-    '_unclosed',
-    '_unclosed_bracket',
-    '_unclosed_index',
-    '_unclosed_brace',
-    '_unclosed_memory',
-    '_unclosed_address',
-    '_unclosed_arguments',
-]);
+const CHECKED_ELSEWHERE = new Set(['_unclosed_call', '_missing_register']);
+const CLOSING = /^_(?:missing|unclosed)/;
 const FOLLOWERS = ['a', '='];
 const ZERO_WIDTH = new Set([
     '_blank',
@@ -522,7 +529,15 @@ function observe(log: string, row: number, column: number): Observation {
 test('the scanner closes an open construct exactly where the parse table allows nothing else', () => {
     const failures: string[] = [];
     for (const { grammar, dialect, syntax, archs } of manifest.languages) {
-        const table = new ParseTable(grammar, readGrammar(grammar));
+        const rules = readGrammar(grammar);
+        const table = new ParseTable(grammar, rules);
+        const closing = new Set(
+            rules.externals.map(({ name }) => name ?? '')
+                .filter((name) =>
+                    CLOSING.test(name) && !CHECKED_ELSEWHERE.has(name) &&
+                    table.isExternal(`sym_${name}`)
+                ),
+        );
         const positions = POSITIONS.filter((position) =>
             (position.arch === undefined || archs.includes(position.arch)) &&
             (position.syntax === undefined || position.syntax === syntax) &&
@@ -547,8 +562,8 @@ test('the scanner closes an open construct exactly where the parse table allows 
                 seen.states.length > 0,
                 `${grammar} ${position.name}: no parse state at the position`,
             );
-            const closed = seen.lexed !== undefined && CLOSING.has(seen.lexed);
-            if (!closed && !table.acceptsAny(seen.states, CLOSING)) {
+            const closed = seen.lexed !== undefined && closing.has(seen.lexed);
+            if (!closed && !table.acceptsAny(seen.states, closing)) {
                 continue;
             }
             if (closed && seen.lexed !== position.token) {
@@ -571,5 +586,27 @@ test('the scanner closes an open construct exactly where the parse table allows 
             }
         }
     }
+    assert.deepStrictEqual(failures, []);
+});
+
+const BRACKET_CLOSERS = new Set([')', ']', '}']);
+const LINE_ENDS = ['_newline', '_end'];
+
+test('every parse state that reads a closing bracket also reads a closing token or a line end', () => {
+    const failures = manifest.languages.flatMap(({ grammar }) => {
+        const rules = readGrammar(grammar);
+        const table = new ParseTable(grammar, rules);
+        const escapes = new Set([
+            ...rules.externals.map(({ name }) => name ?? '').filter((name) =>
+                name.startsWith('_unclosed') && table.isExternal(`sym_${name}`)
+            ),
+            ...LINE_ENDS,
+        ]);
+        const reading = table.statesReading(BRACKET_CLOSERS);
+        assert.ok(reading.length > 0, `${grammar}: no parse state reads a closing bracket`);
+        return reading
+            .filter((state) => !table.acceptsAny([state], escapes))
+            .map((state) => `${grammar}: parse state ${state}`);
+    });
     assert.deepStrictEqual(failures, []);
 });

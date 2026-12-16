@@ -944,10 +944,10 @@ ldr r0, =sym(TLSGD)
         specifier: (identifier))))
   (repeat_block
     parameter: (identifier)
-    value: (macro_call
-      function: (identifier)
-      arguments: (argument_list
-        argument: (integer)))
+    value: (argument
+      (identifier)
+      (argument_list
+        (integer)))
     body: (body)))
 
 ================================================================================
@@ -1231,10 +1231,9 @@ push {r4 UNWIND(fpreg,) lr}
     operand: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (shift
-          operator: (shift_operator)
-          amount: (immediate
-            value: (integer))))))
+        argument: (argument
+          (identifier)
+          (integer)))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)

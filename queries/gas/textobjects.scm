@@ -9,4 +9,6 @@
 
 (block_comment) @comment.around
 
+(ignored_text) @comment.around
+
 (preproc_comment) @comment.around

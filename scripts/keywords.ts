@@ -22,6 +22,8 @@ import {
     registers,
     shiftWords,
     syntaxWords,
+    unusedHandlerForms,
+    usedHandlerForms,
 } from './lib/keywords/shapes.ts';
 import { Keywords, project, WORK, workDirectory } from './lib/keywords/source.ts';
 import { readYasm } from './lib/keywords/yasm.ts';
@@ -162,23 +164,20 @@ function main(args: string[]): number {
             keywords: union(binutils.armVectorConditions, llvm.armVectorConditions),
         },
     ];
+    const directiveTables: [string, Keywords][] = [
+        ['ASM_X86_GAS_DIRECTIVES', union(binutils.x86Directives, llvm.x86Directives)],
+        ['ASM_AARCH64_GNU_DIRECTIVES', union(binutils.aarch64Directives, llvm.aarch64Directives)],
+        ['ASM_AARCH64_APPLE_DIRECTIVES', llvm.aarch64AppleDirectives],
+        ['ASM_AARCH32_DIRECTIVES', union(binutils.armDirectives, llvm.armDirectives)],
+    ];
+    const unused = unusedHandlerForms(
+        new Set(directiveTables.flatMap(([, names]) => usedHandlerForms(names))),
+    );
+    if (unused.length > 0) {
+        throw new Error(`shapes.ts: no directive has the handlers ${unused.join(', ')}`);
+    }
     tables.push(
-        {
-            name: 'ASM_X86_GAS_DIRECTIVES',
-            ...gnuDirectives(
-                union(binutils.x86Directives, llvm.x86Directives, yasm.gas.directives),
-                'x86',
-            ),
-        },
-        {
-            name: 'ASM_AARCH64_GNU_DIRECTIVES',
-            ...gnuDirectives(union(binutils.aarch64Directives, llvm.aarch64Directives), 'arm'),
-        },
-        { name: 'ASM_AARCH64_APPLE_DIRECTIVES', ...gnuDirectives(llvm.aarch64Directives, 'apple') },
-        {
-            name: 'ASM_AARCH32_DIRECTIVES',
-            ...gnuDirectives(union(binutils.armDirectives, llvm.armDirectives), 'arm'),
-        },
+        ...directiveTables.map(([name, names]) => ({ name, ...gnuDirectives(names) })),
         {
             name: 'ASM_X86_NASM_DIRECTIVES',
             ...nasmDirectives(union(nasm.directives, yasm.nasm.directives), nasm.preprocessor),

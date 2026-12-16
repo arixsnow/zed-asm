@@ -380,3 +380,31 @@ Words only clang's module modes or internal buffers read as directives
     (comment_line)
     (comment_line)
     (comment_line)))
+
+================================================================================
+A # in the first column, then a number, is a line marker
+================================================================================
+
+# 1 "main.c"
+# 12 "a.h" 1 3
+#12
+ # 1 "main.c"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (string))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (string)
+    flag: (integer)
+    flag: (integer))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer))
+  (comment_block
+    (comment_line)))

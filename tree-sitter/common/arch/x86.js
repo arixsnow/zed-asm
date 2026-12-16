@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 
-const { operatorToken, precedence } = require('../core.js');
+const { callComma, operatorToken, precedence } = require('../core.js');
 
-function intelOperands($) {
+function intelOperands($, comma) {
     const operand = choice(field('operand', $._intel_operand), $._missing_operand);
-    return seq($._intel_operands, operand, repeat(seq(',', operand)));
+    return seq($._intel_operands, operand, repeat(seq(comma, operand)));
 }
 
 function intelLevels(ctx) {
@@ -35,7 +35,8 @@ module.exports = (ctx) => {
                     repeat1(field('decorator', $._decorator_item)),
                 ),
             _decorator_item: ($) => choice($.decorator, alias($._macro_decorator, $.decorator)),
-            _macro_decorator: ($) => seq($._decorator_open, '{', $._decorator_value, '}'),
+            _macro_decorator: ($) =>
+                seq($._decorator_open, '{', $._decorator_value, choice('}', $._unclosed_brace)),
             _intel_parenthesized: ($) => seq('(', $._intel_expression, choice(')', $._unclosed)),
             _intel_memory: ($) =>
                 prec.left(
@@ -93,6 +94,7 @@ module.exports = (ctx) => {
                     seq(
                         field('left', $._intel_expression),
                         field('operator', operatorToken($, operator)),
+                        ...(ctx.syntax === 'gas' ? [optional($._call_newline)] : []),
                         field('right', $._intel_expression),
                     ),
                 )
@@ -124,7 +126,7 @@ module.exports = (ctx) => {
                         choice($._instruction_body, $._missing_name),
                     ),
             ],
-            _operands: [($) => intelOperands($)],
+            _operands: [($) => intelOperands($, ctx.syntax === 'gas' ? callComma($) : ',')],
         },
     };
 };

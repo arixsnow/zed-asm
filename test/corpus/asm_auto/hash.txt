@@ -62,7 +62,7 @@ W(svc) # note
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (immediate
       value: (integer)))
   (macro_call

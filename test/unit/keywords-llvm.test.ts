@@ -17,6 +17,7 @@ import {
     lookedUpNames,
     machoSectionTypes,
     matcherRegisters,
+    targetBranches,
     variantEntries,
     withoutMasmBlocks,
     x86Decorators,
@@ -880,4 +881,61 @@ static void applyMnemonicAliases(StringRef &Mnemonic, unsigned VariantID) {
 `);
     assert.deepStrictEqual([...aliases], [[0, new Set(['jmp'])], [1, new Set(['b'])]]);
     assert.deepStrictEqual(aliasNames('no aliases'), new Map());
+});
+
+const ARM_DIRECTIVES = `
+bool ARMAsmParser::ParseDirective(AsmToken DirectiveID) {
+  const MCContext::Environment Format = getContext().getObjectFileType();
+  bool IsMachO = Format == MCContext::IsMachO;
+  bool IsCOFF = Format == MCContext::IsCOFF;
+  std::string IDVal = DirectiveID.getIdentifier().lower();
+  if (IDVal == ".word")
+    parseLiteralValues(4, DirectiveID.getLoc());
+  else if (IDVal == ".align")
+    return parseDirectiveAlign(DirectiveID.getLoc());
+  else if (!IsMachO && !IsCOFF) {
+    if (IDVal == ".fnstart")
+      parseDirectiveFnStart(DirectiveID.getLoc());
+    else
+      return true;
+  } else if (IsCOFF) {
+    if (IDVal == ".seh_nop")
+      parseDirectiveSEHNop(DirectiveID.getLoc(), false);
+    else
+      return true;
+  } else
+    return true;
+  return false;
+}
+`;
+
+test('targetBranches reads the handler, formats and fallback of each target directive', () => {
+    const tree = sourceTree('llvm-branches', { [ARM_PARSER]: ARM_DIRECTIVES });
+    assert.deepStrictEqual(
+        targetBranches(tree, 'ARM').map(({ name, handler, formats, fallsBack }) => [
+            name,
+            handler,
+            [...formats],
+            fallsBack,
+        ]),
+        [
+            ['.word', 'ARMAsmParser::parseLiteralValues', ['ELF', 'COFF', 'MachO'], false],
+            ['.align', 'ARMAsmParser::parseDirectiveAlign', ['ELF', 'COFF', 'MachO'], true],
+            ['.fnstart', 'ARMAsmParser::parseDirectiveFnStart', ['ELF'], false],
+            ['.seh_nop', 'ARMAsmParser::parseDirectiveSEHNop', ['COFF'], false],
+        ],
+    );
+});
+
+test('targetBranches stops on a directive in an else block past a format guard', () => {
+    const tree = sourceTree('llvm-branches-else', {
+        [ARM_PARSER]: ARM_DIRECTIVES.replace(
+            '} else\n    return true;',
+            '} else {\n    if (IDVal == ".darwin")\n      parseDirectiveDarwin();\n  }',
+        ),
+    });
+    assertThrowsIncluding(
+        () => targetBranches(tree, 'ARM'),
+        'a directive inside an else block, past a format guard',
+    );
 });

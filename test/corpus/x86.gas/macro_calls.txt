@@ -45,9 +45,9 @@ L(start):
     operand: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (binary_expression
-          left: (identifier)
-          right: (integer))))
+        argument: (argument
+          (identifier)
+          (integer))))
     operand: (register))
   (instruction
     mnemonic: (mnemonic)
@@ -110,7 +110,7 @@ C macro calls in Intel operands
           argument: (identifier))))))
 
 ================================================================================
-Registers and immediates as macro defaults and keyword arguments
+Registers and dollar values as macro defaults and keyword arguments
 ================================================================================
 
 .macro PUSH_REGS rdx=%rdx, rax=$-ENOSYS
@@ -128,9 +128,9 @@ Registers and immediates as macro defaults and keyword arguments
       default: (register))
     parameter: (parameter
       name: (identifier)
-      default: (immediate
-        value: (unary_expression
-          argument: (identifier))))
+      default: (argument
+        (identifier)
+        (identifier)))
     body: (body))
   (macro_call
     function: (identifier)
@@ -143,18 +143,17 @@ Registers and immediates as macro defaults and keyword arguments
         value: (register))
       argument: (keyword_argument
         name: (identifier)
-        value: (immediate
-          value: (unary_expression
-            argument: (identifier))))))
+        value: (argument
+          (identifier)
+          (identifier)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
-      argument: (immediate
-        value: (integer)))))
+      argument: (identifier))))
 
 ================================================================================
-Instruction text in C macro arguments, with x86 operands
+Instruction text in C macro arguments, with x86 registers
 ================================================================================
 
 EXC(1:	movw (%esi), %bx)
@@ -169,11 +168,10 @@ SYM(start)  # note
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (label
-          name: (numeric_label))
+        (integer)
         (identifier)
-        (memory_operand
-          base: (register)))
+        (argument_list
+          (register)))
       argument: (register)))
   (macro_call
     function: (identifier)
@@ -181,20 +179,17 @@ SYM(start)  # note
       argument: (argument
         (identifier)
         (identifier)
-        (indirect
-          operand: (concatenation
-            (register)
-            (macro_argument)))
+        (register)
+        (macro_argument)
         (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (memory_operand
-          displacement: (unary_expression
-            argument: (integer))
-          base: (register)))
+        (integer)
+        (argument_list
+          (register)))
       argument: (register)))
   (macro_call
     function: (identifier)
@@ -243,14 +238,13 @@ mov eax, F(ebx, 2nd)
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (label
-          name: (numeric_label))
+        (integer)
         (identifier)
         (register))
-      argument: (typed_operand
-        type: (operand_type)
-        operand: (memory_operand
-          address: (register)))))
+      argument: (argument
+        (identifier)
+        (identifier)
+        (register))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)
@@ -279,8 +273,7 @@ nop
       argument: (argument
         (identifier)
         (identifier)
-        (label
-          name: (identifier))
+        (identifier)
         (identifier)
         (integer))))
   (instruction
@@ -375,12 +368,11 @@ vpminub %VMM(2), %VMM(3), %VMM(3){%k1}{z}
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (register))
-      argument: (register
-        (macro_call
-          function: (identifier)
-          arguments: (argument_list
-            argument: (integer))))))
+        (register))
+      argument: (argument
+        (register)
+        (argument_list
+          (integer)))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register
@@ -480,18 +472,16 @@ CMP_R1_S2_VMM (%VMM(0), (%rsi), %VMM(1), %k1){%k2}
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (register
-        (macro_call
-          function: (identifier)
-          arguments: (argument_list
-            argument: (integer))))
-      argument: (memory_operand
-        base: (register))
-      argument: (register
-        (macro_call
-          function: (identifier)
-          arguments: (argument_list
-            argument: (integer))))
+      argument: (argument
+        (register)
+        (argument_list
+          (integer)))
+      argument: (argument_list
+        (register))
+      argument: (argument
+        (register)
+        (argument_list
+          (integer)))
       argument: (register))
     decorator: (decorator)))
 
@@ -508,7 +498,7 @@ __ASM_SIZE(push,) %__ASM_REG(dx)
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (register
       (macro_call
         function: (identifier)
@@ -516,7 +506,7 @@ __ASM_SIZE(push,) %__ASM_REG(dx)
           argument: (identifier))))))
 
 ================================================================================
-A name, a blank and a parenthesis inside a C macro call argument call the name
+A name, a blank and a parenthesis inside a C macro call argument are tokens of the run
 ================================================================================
 
 END (MEMMOVE_CHK_SYMBOL (__mempcpy_chk, unaligned))
@@ -528,18 +518,18 @@ EXC(movw (%esi), %bx)
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (macro_call
-        function: (identifier)
-        arguments: (argument_list
-          argument: (identifier)
-          argument: (identifier)))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (identifier)
+          (identifier)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (memory_operand
-          base: (register)))
+        (argument_list
+          (register)))
       argument: (register))))
 
 ================================================================================
@@ -557,33 +547,31 @@ LIBC_PROBE (longjmp, 3, LP_SIZE@%RDI_LP, -4@%eax, LP_SIZE@%RDX_LP)
     arguments: (argument_list
       argument: (identifier)
       argument: (integer)
-      argument: (probe_argument
-        size: (integer)
-        operand: (register))
-      argument: (probe_argument
-        size: (unary_expression
-          argument: (integer))
-        operand: (memory_operand
-          displacement: (integer)
-          base: (register)))
-      argument: (probe_argument
-        size: (integer)
-        operand: (register))))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (integer)
+        (integer)
+        (argument_list
+          (register)))
+      argument: (argument
+        (integer)
+        (register))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
       argument: (integer)
-      argument: (probe_argument
-        size: (identifier)
-        operand: (register))
-      argument: (probe_argument
-        size: (unary_expression
-          argument: (integer))
-        operand: (register))
-      argument: (probe_argument
-        size: (identifier)
-        operand: (register)))))
+      argument: (argument
+        (identifier)
+        (register))
+      argument: (argument
+        (integer)
+        (register))
+      argument: (argument
+        (identifier)
+        (register)))))
 
 ================================================================================
 A name in parentheses followed by an operator is an expression, not a base
@@ -600,18 +588,18 @@ movq (AAD), %rax
     function: (identifier)
     arguments: (argument_list
       argument: (register)
-      argument: (memory_operand
-        displacement: (parenthesized_expression
-          (binary_expression
-            left: (parenthesized_expression
-              (identifier))
-            right: (parenthesized_expression
-              (binary_expression
-                left: (identifier)
-                right: (identifier)))))
-        base: (register)
-        index: (register)
-        scale: (identifier))))
+      argument: (argument
+        (argument_list
+          (argument_list
+            (identifier))
+          (argument_list
+            (identifier)
+            (identifier)))
+        (argument_list
+          (register)))
+      argument: (register)
+      argument: (argument
+        (identifier))))
   (instruction
     mnemonic: (mnemonic)
     operand: (binary_expression

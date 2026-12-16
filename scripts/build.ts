@@ -8,7 +8,7 @@ import { increaseIndentPattern } from './lib/indent.ts';
 import { type Language, type Manifest, manifest, parseAuthor } from './lib/manifest.ts';
 import { numbersHeader } from './lib/numbers.ts';
 import { commonSources, type KeywordSources } from './lib/tables.ts';
-import { wordsHeader } from './lib/words.ts';
+import { symbolsModule, wordsHeader } from './lib/words.ts';
 
 export const QUERY_KINDS = [
     'highlights',
@@ -213,6 +213,7 @@ export function renderAll(
             `${JSON.stringify(treeSitterConfig(manifest), null, 4)}\n`,
         ],
         ['tree-sitter/common/words.h', wordsHeader(sources)],
+        ['tree-sitter/common/symbols.js', symbolsModule(sources)],
         ['tree-sitter/common/numbers.h', numbersHeader(sources.scanner)],
     ]);
     for (const language of manifest.languages) {
@@ -237,6 +238,26 @@ export function renderAll(
 
 function readQueryFragment(source: string, kind: string): string | undefined {
     return readTextIfExists(join(ROOT, 'queries', source, `${kind}.scm`));
+}
+
+export function corpusExamples(language: Pick<Language, 'syntax' | 'archs' | 'grammar'>): [
+    string,
+    string,
+][] {
+    return [...sourcesOf(language), language.grammar].flatMap((source) =>
+        readCorpus(source).flatMap(([name, corpus]) => {
+            const blocks = corpus.split(/^={3,}\n(.*)\n={3,}\n/m);
+            const examples: [string, string][] = [];
+            for (let index = 1; index + 1 < blocks.length; index += 2) {
+                const input = blocks[index + 1].split(/^-{3,}\n/m)[0].replace(/^\n/, '').replace(
+                    /\n+$/,
+                    '',
+                );
+                examples.push([`${source}/${name}: ${blocks[index]}`, input]);
+            }
+            return examples;
+        })
+    );
 }
 
 function readCorpus(source: string): [string, string][] {

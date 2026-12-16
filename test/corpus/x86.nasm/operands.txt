@@ -718,6 +718,5 @@ cxx {%1 {dfv=%2}}
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (decorated_operand
-          operand: (macro_argument)
-          decorator: (decorator))))))
+        (macro_argument)
+        (decorator)))))

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,6 +36,33 @@ export function run(command: string, args: string[], options: RunOptions = {}): 
         return { ok, status: result.status, output: '' };
     }
     return { ok, status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+export function runAsync(
+    command: string,
+    args: string[],
+    options: { env?: Record<string, string>; timeoutMilliseconds?: number } = {},
+): Promise<RunResult> {
+    return new Promise((resolve, reject) => {
+        const child = spawn(command, args, {
+            cwd: ROOT,
+            env: { ...process.env, ...options.env },
+            stdio: ['ignore', 'pipe', 'pipe'],
+            timeout: options.timeoutMilliseconds,
+            killSignal: 'SIGKILL',
+        });
+        const chunks: Buffer[] = [];
+        child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+        child.stderr.on('data', (chunk: Buffer) => chunks.push(chunk));
+        child.on('error', reject);
+        child.on('close', (status) => {
+            resolve({
+                ok: status === 0,
+                status,
+                output: Buffer.concat(chunks).toString('utf8'),
+            });
+        });
+    });
 }
 
 export function runOrThrow(command: string, args: string[], options: RunOptions = {}): string {

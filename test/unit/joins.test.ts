@@ -44,7 +44,7 @@ test('a join-tolerant terminal takes a join between two characters, never at eit
 test('a GNU join may hold blanks before its newline, as cpp splices, and a NASM join may not', () => {
     const gnu = lineJoins(true);
     const identifier = new RegExp(`^(?:${gnu.nonEmptyRegex(lexical.gas.identifier.source)})$`);
-    const argument = new RegExp(`^(?:${gnu.nonEmptyRegex(lexical.gas.macroArgument.source)})$`);
+    const argument = new RegExp(`^(?:${gnu.nonEmptyRegex(lexical.gas.macroName.source)})$`);
     for (const join of ['\\\n', '\\ \t\n', '\\\r\n', '\\ \r\n']) {
         assert.ok(gnu.extra.test(join), JSON.stringify(join));
         assert.ok(identifier.test(`fo${join}o`), JSON.stringify(join));

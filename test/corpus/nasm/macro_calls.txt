@@ -225,7 +225,7 @@ AVX_INSTR pfadd, 3dnow, 1
           argument: (integer))))))
 
 ================================================================================
-A brace group holding a macro token or a name after an operand is a decorator
+A brace group after an operand is a decorator in an instruction and tokens in a macro call
 ================================================================================
 
 %macro t 6
@@ -264,12 +264,11 @@ vaddps zmm0{k1}{z}, zmm1, zmm2
       (macro_call
         function: (identifier)
         arguments: (argument_list
-          argument: (decorated_operand
-            operand: (concatenation
+          argument: (argument
+            (concatenation
               (identifier)
               (macro_argument))
-            decorator: (decorator
-              (macro_local)))
+            (macro_local))
           argument: (concatenation
             (identifier)
             (macro_argument))))))

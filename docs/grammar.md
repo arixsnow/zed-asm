@@ -125,6 +125,24 @@ ends a statement.
 
 `gc` in vim mode selects a block as one node ([editor.md](editor.md#text-objects)).
 
+On x86 in GNU syntax, `/` at the start of a line starts a comment, as `#` does
+([sources/gas.md](sources/gas.md#input-scrubbing)). Elsewhere `/` is division.
+
+## Line markers
+
+A line marker is a `line_marker` with the fields `line`, `file`, `flag`, `increment` and
+`argument`:
+
+| Form                                  | Languages  | Source                                                                                                                                  |
+| ------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `# 12 "file.c" 1 3`                   | GNU-syntax | `#` in the first column, then a number ([gas.md](sources/gas.md#input-scrubbing), [clang.md](sources/clang.md#comments-and-separators)) |
+| `%line 12+1 file.asm`, `# 12 "f.c" 1` | x86 (NASM) | a number, an increment touching it, a file ([nasm.md](sources/nasm.md#line-markers))                                                    |
+| `# text`                              | x86 (NASM) | `#` in the first column and a blank ([yasm.md](sources/yasm.md#lines))                                                                  |
+
+A `#` in the first column followed by anything else is a C preprocessor line or a comment in GNU
+syntax, and an error in NASM syntax (`#define X 1`). `%line` without a number is an open construct
+([Open constructs](#open-constructs)).
+
 ## Labels
 
 Local labels are the node `local_identifier`. They are the names each assembler keeps out of the
@@ -158,13 +176,17 @@ at the top level.
 
 A label block takes every statement after it (right precedence). No statement follows a label block
 in the tree, and tree-sitter reuses a whole block after an edit ([performance.md](performance.md)).
-A second global label on the same line, after another label or after `;`, starts its own block. A
-global label in a body starts a block inside the body, and a block between two global labels belongs
-to the label block before it.
 
 A label after a statement on the same line (`nop main:`) is an error in GNU syntax, as for the
 assemblers. nasm and yasm reject it too. The NASM grammar reads it as a segment with its operand
 missing, the reading `es:` needs while it is typed.
+
+GNU syntax takes several labels on one line (`a: b: nop`), because GNU as and clang read the rest
+of the line after a label as a new statement. NASM syntax takes one, the first token of the line
+([nasm.md](sources/nasm.md#statements)), so `outer: inner: nop` is an error. The data of an `at`
+line is a line of its own, so it may start with a label (`at s.x, l: dd 1`). The scanner reads no
+label where the zero-width marker `_after_label` is valid, which the NASM label rule offers only
+directly after a label.
 
 Numeric labels are `numeric_label`, defined (`0:`, `1:`, `10:`) or referenced (`1b` backward, `1f`
 forward). Only lower-case `b` and `f` count, so `0b101` and `0x1f` stay integers. `1B` and `1b:` are
@@ -181,15 +203,18 @@ Macros, conditionals and repeat blocks are blocks, and in NASM structures too
 ([nasm.md](nasm.md#structures)). Each has a header, a `body` of statements and label blocks, and a
 closer:
 
-| Node               | Header                                                                     | Clauses                                                     | Closer                 |
-| ------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------- |
-| `macro_definition` | `.macro`, the name and the parameters                                      | none                                                        | `.endm` or `.endmacro` |
-| `conditional`      | an `.if` opener and its condition                                          | `elseif_clause`s, then an `else_clause`, each with its body | `.endif`               |
-| `repeat_block`     | `.rept` and a count, or `.irp` and `.irpc` with a parameter and its values | none                                                        | `.endr`                |
+| Node               | Header                                                                           | Clauses                                                     | Closer                 |
+| ------------------ | -------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------- |
+| `macro_definition` | `.macro`, the name and the parameters                                            | none                                                        | `.endm` or `.endmacro` |
+| `conditional`      | an `.if` opener and its condition, or `left` and `right` for `.ifc` and `.ifeqs` | `elseif_clause`s, then an `else_clause`, each with its body | `.endif`               |
+| `repeat_block`     | `.rept` and a count, or `.irp` and `.irpc` with a parameter and its values       | none                                                        | `.endr`                |
 
 The `.if` openers are `.if`, `.ifdef`, `.ifndef`, `.ifnotdef`, `.ifb`, `.ifnb`, `.ifc`, `.ifnc`,
 `.ifeqs`, `.ifnes`, `.ifeq`, `.ifne`, `.ifge`, `.ifgt`, `.ifle` and `.iflt`, which every GNU
-assembler accepts. Every branch of a conditional parses, `.if 0` included. `.irp` and `.irpc` values
+assembler accepts. Each reads its condition in the form of its handler: an expression (`.if`,
+`.ifeq` and the others), a name (`.ifdef`), text (`.ifb`), text to the comma and text to the
+statement end (`.ifc`), or two strings (`.ifeqs`). Every branch of a conditional parses, `.if 0`
+included. `.irp` and `.irpc` values
 are separated by commas or blanks (only commas in ARM (Apple)).
 
 A body starts at the end of its header line, with the newline or `;` that ends the header, and runs
@@ -212,8 +237,9 @@ a macro or a repeat block.
 
 The scanner reads `.else` and `.elseif` like closers, to know where one fits. A second `.else` in a
 conditional, or `.elseif` after `.else`, is a token no rule accepts and parses as an error. Both
-assemblers reject them. A closer outside any block, or `.else` outside a conditional, parses as an
-ordinary directive, because a macro can supply the other half.
+assemblers reject them. A closer outside any block, `.else` outside a conditional and `.end` inside
+a block read alone, and `.elseif` outside a conditional reads its expression, because a macro can
+supply the other half and a header being typed leaves its closer outside.
 
 As a limit, the scanner does not see whether a macro or repeat block encloses a line. A stray
 `.endm` or `.endr` inside a conditional also ends that conditional, where GNU as ignores it.
@@ -253,13 +279,13 @@ Each missing piece and each open construct has its own closing token ([scanner.m
 constants and strings end at the closing quote or the line end, unless the line ends in a join,
 which continues them.
 
-Four tests cover this:
+Eight checks cover this:
 
 1. `test/grammar/typing.test.ts` types every prefix of every fixture line, with and without the
    final newline, and of every corpus example. Every other line must parse as before, except these:
    - the lines a typed line continues into through a join (any line but a GNU-syntax line comment)
    - the lines an unclosed `/*` reaches, up to its `*/` or the end of the file
-   - the lines an unclosed C macro call takes, up to its `)`
+   - the next line, when a C macro call line ends with `,`, a separator or an operator
    - for a typed line that holds a block's opener, clause or closer, also on a line it joins before
      or after the typing, the other such lines of that block and of the blocks around it
 
@@ -277,7 +303,30 @@ Four tests cover this:
 4. `test/grammar/typing.test.ts` also types every pair of printable characters after an item of
    each argument list, glued and after a blank. The lists are a macro call, a quoted argument, a
    parenthesized group, a C macro call, an `.irp` value, a default, an ARM shift and an x86
-   register. Each parse must finish within 5 seconds.
+   register, and in NASM a macro call, a group, a symbol declaration, a directive and an `%if`
+   condition. Each parse must finish within 5 seconds.
+5. In NASM the scanner writes a zero-width blank before any `{` where a list may go on. If nothing
+   in the list could read the `{`, a missing item would fill the slot, and the parser would add
+   blanks and missing items without end. `test/grammar/typing.test.ts` reads the generated
+   `grammar.json` and requires every list that a blank separates to take a brace group after it, or
+   to end in the rest of the line, as an `%if` condition does.
+6. `test/grammar/typing.test.ts` types unfinished parameter lists, conditionals, typed operands, C
+   macro calls and an ARM alignment, and requires each line after them to parse. A construct that
+   cannot close at a line end lets error recovery go back into it, and the words of the lines below
+   then fit it.
+7. `test/grammar/closing.test.ts` reads each `parser.c` and requires every parse state that reads
+   `)`, `]` or `}` to also read an `_unclosed` token or a line end.
+8. `check:c` builds `test/c/lines.c` with the tree-sitter runtime of the CLI's own crate. It takes
+   every prefix of every distinct corpus example line, alone and with each printable character
+   after it, and parses it followed by four `mov a, 1` lines. Each of those lines must parse as an
+   instruction that spans it, with no error in or above it. The first may be taken only after a
+   join, by a C macro call whose code ends with `,`, a separator or an operator (comments are read
+   from the tree's extras), or after an error that tree-sitter detected at a token before the line
+   end. In that case its recovery may skip the line end and keep the line's construct open for the
+   first token of the next line, because skipping costs it less than dropping the nodes the line
+   built. A parse that calls the progress callback more than once per byte, that is takes more than
+   100 parser steps per byte, fails as running away. The most any input takes is about one call per
+   20 bytes.
 
 ## Assemblers
 
@@ -331,9 +380,12 @@ a repeat body only at a lower-case `.endr`.
 
 ## Macros
 
-A macro definition takes the parameters `a`, `a=default`, `a:req` and `a:vararg`, separated by
-commas or blanks (only commas in ARM (Apple)), and closes with `.endm` or `.endmacro`. A comma may
-follow the name (`.macro loadsp, rb`), as in both assemblers.
+A macro definition takes the parameters `a`, `a=default`, `a:req` and `a:vararg`, and closes with
+`.endm` or `.endmacro`. A comma may follow the name (`.macro loadsp, rb`), as in both assemblers.
+Parameters are separated as call arguments are ([Call arguments](#call-arguments)). In ARM (Apple)
+a comma between parameters is optional, and a default runs to the next comma, as clang's
+`parseDirectiveMacro` and `parseMacroArgument` read it on Darwin
+([clang.md](sources/clang.md#macro-headers)).
 
 `\name`, `\@` and `\+` are `macro_argument` nodes. Text glued to an argument forms a `concatenation`
 (`no\s`, `\name\()_start`, `.Lx\@`). A concatenation may be a mnemonic, an operand, a label, or the
@@ -341,30 +393,32 @@ name of a macro (`.macro w_avg_\bd\()_2 tap`), an assignment (`\sym\()_x = 2`) o
 (`\name .req \tgt`). An ARM register glued to an argument heads the concatenation as a `register`
 (`v4\sz`). GNU as reads these glued forms:
 
-| Form      | Reading                                      | Example     |
-| --------- | -------------------------------------------- | ----------- |
-| `\()`     | a separator between glued pieces             | `\a\()_x`   |
-| `\(text)` | the literal text, an `identifier` piece      | `nop\(lit)` |
-| `\name'`  | the argument, its closing apostrophe dropped | `\a'x`      |
+| Form      | Reading                           | Example     |
+| --------- | --------------------------------- | ----------- |
+| `\()`     | a separator between glued pieces  | `\a\()_x`   |
+| `\(text)` | the literal text, an `identifier` | `nop\(lit)` |
+
+GNU as cleans each line before it reads macros, and the cleaning turns `'x` into a number
+([gas.md](sources/gas.md#input-scrubbing)). So `\a'x` is the argument `\a` and the character
+constant `'x`.
 
 The scanner reads glued pieces only where nothing separates them from the piece before, and never
 during error recovery, so recovery cannot glue the next line onto a name.
 
 A macro call takes keyword arguments (`m b=2, a=1`). A keyword is a word followed by `=` (not `==`),
-with blanks allowed, so a register name may be one (`do_thumb_abort fsr=r1, pc=r4, psr = r5`). The
-first argument may be empty (`diff_pixels , aligned=1`).
+blanks allowed, because GNU as drops a blank before and after `=` (`psr = r5`). A keyword with no
+value (`m b=`) ends at a comma or the line end. The first argument may be empty
+(`diff_pixels , aligned=1`).
 
-ARM (Apple) adds Apple's positional arguments `$0` to `$9` and `$n`, and requires commas between
-parameters, as its assembler does. Apple's clang substitutes a positional argument whatever follows
-it, so `$0.16b` and `$0abc` are the argument glued to text. These words are macro arguments in ARM
-(Apple) before any other reading.
+ARM (Apple) adds Apple's positional arguments `$0` to `$9` and `$n`. Apple's clang substitutes a
+positional argument whatever follows it, so `$0.16b` and `$0abc` are the argument glued to text.
+These words are macro arguments in ARM (Apple) before any other reading.
 
 ### Call arguments
 
 A macro call has the form of an instruction, and its arguments may be separated by blanks. The
 generated instruction and directive tables tell a call from an instruction
-([scanner.md](scanner.md#generated-tables)), and only a call takes blank-separated arguments. nasm
-and yasm pass `1 2` in `m 1 2` as one argument. The other assemblers are in the table above.
+([scanner.md](scanner.md#generated-tables)), and only a call takes blank-separated arguments.
 
 Instruction operands are separated by commas, as every assembler requires. `movl %eax %ebx`,
 `add x0, x1 x2`, and NASM's `mov eax 1` and `push 1 2` are errors. In NASM a name or a macro token
@@ -373,78 +427,45 @@ before an operand may be a macro that expands first
 separated by commas. As a limit, a macro named like an instruction (`.macro mov a b`, then
 `mov 1 2`) reads as the instruction.
 
-A blank in a macro call, an `.irp` or `.irpc` value list or a macro parameter list follows GNU as.
-After a symbol character or a string, a blank before a symbol character, a quote or a backslash
-separates two items. Every other blank is dropped. The symbol characters are generated per target
-([scanner.md](scanner.md#generated-tables)). ARM takes the AArch64 and AArch32 characters, x86 (GAS)
-the x86 ones and Assembly both. `m a "b"` and `m a \b` separate everywhere, and `m 1 -2` and
-`m foo (%rax)` separate in x86 (GAS) and Assembly.
+An argument is a run of tokens, split by the rule of the language's assembler. One token stands
+alone, and two or more form an `argument` node. Tokens keep their kind: names, numbers, strings,
+character constants, registers (`%rax`, `x0`), macro arguments, operators and punctuation. A
+bracket that closes no group (`b)`, `}`) is a hidden mark, so every visible closing bracket closes
+a construct ([Open constructs](#open-constructs), rule 7).
 
-| After a dropped blank      | Reads as                                 | Example                         |
-| -------------------------- | ---------------------------------------- | ------------------------------- |
-| an operator                | one expression                           | `m 1 -2` in ARM                 |
-| `(` after a name           | a call or a relocation suffix            | `m F (1)`, `m sym (GOT)` in ARM |
-| any other start of a value | one `argument` holding the joined values | `m x0 #1` in ARM, `m a ~b`      |
+GNU as splits a call, a parameter list and an `.irp` or `.irpc` value list in Assembly, ARM and
+x86 (GAS) ([gas.md](sources/gas.md#macro-call-arguments)):
 
-The separating and the joining blank are zero-width scanner tokens. Assembly writes neither before
-`#`, which is x86's comment. clang ELF splits at every blank no operator follows, and reads x86
-`m 1 -2` as one argument. ARM (Apple) follows Apple's clang, which never splits at a blank, and
-joins every two blank-separated values.
+- A comma ends an argument, also inside `( )` and `[ ]` (`m (a, b)` holds `(a` and `b)`).
+- A blank ends an argument only where GNU as keeps it. It keeps a blank after a token that ends in
+  a symbol character, a string or a character constant whose value is 0 to 9, and before a symbol
+  character, `"`, `'` or `\`. It drops every other blank, and the text on both sides is one
+  argument. Blanks inside `( )` and `[ ]` never split.
+- An argument that starts with a quote ends at its closing quote, and the next argument may follow
+  glued (`m "a"b` holds two). In alternate macro mode `%expr` and `<text>` end the same way.
+- A keyword value and a default are read like an argument.
 
-Block headers follow the same rule. In ARM `.irp r x0 #1` has the one value `x0#1`,
-`.macro m a, b=1 #1` the default `1#1` and `b=1 -2` the default `1-2`. In x86 (GAS) `#1` is a
-comment and `b=1 -2` is an error, as in GNU as.
+The symbol characters are generated per target from GNU as's `tc_symbol_chars`
+([scanner.md](scanner.md#generated-tables)). ARM takes the AArch32 ones (`[]{}`), x86 (GAS) the x86
+ones (`*%-([`) and Assembly both.
 
-An ARM shift joins its amount (`lsl #2`), also across a kept blank in a macro list
-(`add_sh r2, r2, r4, asr r3`). GNU as reads a `:vararg` parameter the same way. The shift words are
-the ones the assemblers take with an amount (`lsl lsr asr ror asl msl` and the extends `uxtb` to
-`sxtx`). Alone they are symbols.
+| Line      | ARM                 | x86 (GAS)           |
+| --------- | ------------------- | ------------------- |
+| `m 1 -2`  | one argument `1-2`  | `1` and `-2`        |
+| `m F (1)` | one argument `F(1)` | `F` and `(1)`       |
+| `m a ~b`  | one argument        | one argument        |
+| `m a "b"` | `a` and `"b"`       | `a` and `"b"`       |
+| `m x0 #1` | one argument `x0#1` | `x0` and a comment  |
+| `m a [b]` | `a` and `[b]`       | `a` and `[b]`       |
+| `m a {b}` | `a` and `{b}`       | one argument `a{b}` |
 
-A balanced `( )`, `[ ]` or `{ }` keeps its blanks and commas in one argument, as clang reads it. GNU
-as ends an argument at every comma, also inside brackets, and a macro that takes such text joins the
-pieces with a `:vararg` parameter (`.macro store, rd, rx:vararg`, then `store \rd, [\rx, #4]`).
-Parentheses that hold no expression are an `argument_list`, split at commas and at blanks before a
-character that starts an operand and cannot continue the one before. C macro call arguments follow
-their own rules ([C macro calls](#c-macro-calls)).
+The grammar tracks for each token whether it ends in a symbol character, and the scanner writes the
+zero-width `_blank` only where GNU as keeps a blank ([scanner.md](scanner.md)). Assembly reads `#`
+as x86's comment, also at the start of an argument.
 
-A `[ ]` that starts a macro argument value keeps its blanks too. In x86 (GAS) AT&T mode it is an
-`argument_list` split like parentheses, glued to the text before it (`m a[1]`, `m [a b]`), and in
-Intel mode a memory operand. In ARM and Assembly it is a `memory_operand` whose elements may hold
-joined values (`m [a b]`). An instruction's memory operand takes commas only, and
-`ldr x0, [x1 x2]` is an error, as in GNU as. The scanner marks such a `[` with the zero-width
-`_bracketed_argument`.
-
-Text glued to an argument continues it, as in GNU as. `m a~b`, `m a"b"c`, `m 'abc` and, in ARM,
-`m x0#1` each hold one `argument` of the joined values. A glued operator continues the expression
-(`m a-b`), and a glued `#` after a shift word is its amount (`lsl#2`). A glued `(`, `[`, `{` or `\`
-continues the item before it as a call, an index (`m .b[15]`), a decorator or a concatenation. In
-x86 (GAS) AT&T mode, where nothing takes an index, a glued `[` starts a bracket group (`m a[1]`).
-Inside a C macro call or a parenthesized group, glued text starts the next item
-(`ARM(svc#0x123456)`). After a closing token before the start of an item, the scanner writes no
-glued join until its next token.
-
-In ARM and ARM (Apple) a colon joins too, glued or after a blank (`m a:b`, `m a :b`). In x86 (GAS)
-and Assembly a colon after a register is a segment override (`m %fs:8`), and `m a:b` is an error.
-
-An argument that starts with a quote ends at the closing quote. What follows starts the next
-argument, glued or after a blank, an operator too. `m "a"b` and `m "a" -1` hold two arguments and
-`m a "b"c` holds three. A keyword value and a default end the same way, so `m a="x"b="y"` holds two
-keyword arguments and `.macro m p="x"q` declares two parameters. The scanner marks such a quote with
-the zero-width `_quoted_argument`. In ARM (Apple) only a comma ends an argument, as in Apple's clang
-(`m "a"b` is one argument).
-
-Limits:
-
-- A kept blank separates after `)`, after `]` and `}` in x86 (GAS), and after a character constant,
-  where GNU as drops it (`m 4(%rsp) 8(%rsp)` is one argument in GNU as). GNU as decides by the
-  character before the blank, which the scanner cannot read.
-- An operator is never an item of its own. GNU as counts `-` and `*` as symbol characters on x86
-  and reads `m 1 - 2` as three arguments. The character before a blank decides this too.
-- A shift joins its amount whatever the parameter. GNU as reads `asr r3` as two arguments for a
-  plain parameter and as one for a `:vararg` parameter, and the call does not show which it is.
-- A glued `(`, `[`, `{` or `\` starts no new value, except `[` in x86 (GAS) AT&T mode. `m 1(2)` in
-  ARM and `m "a"(1)` in ARM (Apple) are errors, and GNU as and Apple's clang read each as one
-  argument. A new value there would make the tree after an edit differ from a fresh parse.
+ARM (Apple) follows Apple's clang ([clang.md](sources/clang.md#macro-call-arguments)). Only a comma
+ends an argument, parentheses group their commas, blanks never split (`m "a" -1` is one argument),
+and a `=` inside an argument is an error.
 
 ### Alternate macro mode
 
@@ -461,23 +482,66 @@ also be one of these items, as GNU as reads them:
 | `'text'` | `string`, `''` for a quote                              | `m 'it''s'`                |
 
 A `<` ends the argument before it, glued or after a blank (`m a<b c>` is `a` and `<b c>`). An
-unclosed `<text` or `'text` ends at the line end. Outside the mode `%` and `<` are operators
-(`m %function`, `m a<b`).
+unclosed `<text` or `'text` ends at the line end. Outside the mode `<` is an operator (`m a<b`), and
+`%` is an operator, or the register prefix in x86 (GAS) and Assembly (`m %function`).
 
 ## Directives
 
 `NAME = expr`, `NAME == expr` and `. = expr` are an `assignment`. `.equ`, `.set`, `.equiv` and
-`.eqv` stay directives whose first argument is the name, and `.set noreorder` is a plain directive.
+`.eqv` stay directives whose first argument is the name.
 
-After `.loc` and `.file` the arguments are blank-separated integers, strings, names and negated
-values (GCC writes `view -0`).
+Each GNU-syntax directive takes the form of the handlers that read it in GNU as and clang
+([sources/gas.md](sources/gas.md#directive-arguments),
+[sources/clang.md](sources/clang.md#directive-arguments)). The scanner returns the token of the
+word's form, and the grammar has one rule per form. Each is a `directive` with a `name` and
+`argument` fields:
 
-The string directives are `.ascii`, `.asciz` and `.string` to `.string64`, from GNU as's `stringer`
-handler and clang's `DK_ASCII`, `DK_ASCIZ` and `DK_STRING`. Their arguments are separated by commas
-or blanks. GNU as joins adjacent strings. A name or a C macro call stands for a macro that expands
-to a string (`.ascii KERN_WARNING "..."`).
+| Form                   | Arguments                                                                    | Example                                   |
+| ---------------------- | ---------------------------------------------------------------------------- | ----------------------------------------- |
+| none                   | nothing                                                                      | `.fnstart`                                |
+| rest                   | nothing, and the rest of the line is the next statement, a sibling node      | `.code64 nop`, `.previous x: ret`         |
+| end                    | nothing; at the top level the rest of the file is one `ignored_text` node    | `.end`                                    |
+| expressions            | expressions separated by commas                                              | `.byte 1, 2`                              |
+| optional expressions   | the same, and any item may be empty                                          | `.p2align 4,,15`                          |
+| floats                 | floats separated by commas                                                   | `.double 1.5`                             |
+| name                   | one name                                                                     | `.cfi_label L`                            |
+| names                  | names separated by commas, and a comma may end the list                      | `.globl a, b,`                            |
+| optional name          | one name or none                                                             | `.thumb_func`                             |
+| name and expressions   | a name, a comma, then expressions                                            | `.set x, 1`                               |
+| common                 | a name, a comma or a blank, then expressions                                 | `.comm buf 64, 8`                         |
+| strings                | strings, adjacent or separated by commas                                     | `.ascii "a" "b"`                          |
+| string                 | one string                                                                   | `.include "f.s"`                          |
+| optional string        | one string or none                                                           | `.error`                                  |
+| string and expressions | a string, then strings or expressions                                        | `.incbin "f", 0, 4`                       |
+| text                   | one `text` node holding the pieces of the rest of the statement              | `.arch armv8-a+crc`                       |
+| word                   | one word or symbol type, or none                                             | `.syntax unified`, `.seh_pushframe @code` |
+| words                  | values separated by blanks                                                   | `.loc 1 2 3 is_stmt 0`                    |
+| registers              | registers, register lists and values                                         | `.cfi_offset x29, -16`, `.save {r4, lr}`  |
+| section                | a name to a blank or comma, or a string, then values                         | `.section .note.GNU-stack,"",%progbits`   |
+| type                   | a name, an optional comma and a type, or an expression                       | `.type f, %function`, `.type 32`          |
+| symver                 | a name, a comma, a versioned name, an optional `local`, `hidden` or `remove` | `.symver f, f@@V_1`                       |
+| cfi escape             | expressions, or `data2 (x)` and its kind with a blank                        | `.cfi_escape 0x0f, data2 (1)`             |
+| seh handler            | a name or expression, then symbol types or expressions                       | `.seh_handler h, @except`                 |
+| attribute              | a tag, a comma, a value                                                      | `.eabi_attribute Tag_CPU_name, "cortex"`  |
+| attribute subsection   | values separated by commas                                                   | `.aeabi_subsection aeabi_pauthabi, 1, 0`  |
+| reloc                  | an offset, a relocation name, an optional expression                         | `.reloc ., R_X86_64_NONE, x`              |
+| func                   | a name and an optional label                                                 | `.func f, g`                              |
+| title                  | a string, or text that starts with no string                                 | `.title "x"`                              |
+| version                | expressions, then an optional `sdk_version` and expressions                  | `.build_version macos, 14, 0`             |
+| float space            | a count, then an optional float                                              | `.dcb.d 2, 1.5`                           |
+| insn                   | an encoding, an opcode, a `/digit` or `+r` marker, then operands (x86)       | `.insn VEX.L0.0F.W0 0x58, %xmm1, %xmm2`   |
 
-Every other directive separates its arguments with commas, and an argument may be empty.
+A text node keeps the kinds of its pieces, so `armv8`, `a` and `crc` are identifiers. A versioned
+name keeps its `@` in AArch32 ELF, where GNU as stops reading `@` as a comment after `.symver`.
+
+A language's directive takes the smallest form that accepts what each of its assemblers and builds
+accept, and `words.h` joins the roles of a word that several tables of a language list. ARM `.ltorg`
+is the rest form of AArch64, though AArch32 reads nothing after it. Where two builds read one line
+two ways, the tree shows one: `.type g %object`, without a comma, is ELF's type in GNU as and COFF's
+expression `g % object`, and the tree reads the expression. GCC writes the comma.
+
+A required first argument closes like a missing operand when the line ends early
+([Open constructs](#open-constructs)), so a directive being typed keeps its error on its own line.
 
 ## Numbers
 
@@ -627,46 +691,42 @@ In `.S` files the C preprocessor runs before the assembler, and the source holds
 (`PER_CPU_VAR(x)`, `USER(9f, ldr x0, [x1])`, `L(loop)`). The GNU-syntax languages read them by these
 rules:
 
-| Construct                                                        | Reading                                                                                                                                                                                                                                                                                                              |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name(`                                                          | `macro_call` with the fields `function` and `arguments`, except AT&T memory, whose parentheses start with a register, or with a comma that an index or a scale follows (`sym(%rip)`, `t(,%rax,8)`, `4(,1)`). Otherwise `(,` opens a call whose first argument is empty (`F(, x y)`)                                  |
-| `name (`                                                         | a call (`.word F (1)`), inside a call argument too unless the parentheses hold an AT&T memory operand with a register (`END (SYM (a, b))`), and two arguments where GNU as keeps the blank in a macro list (`m F (1)` in x86 (GAS) and Assembly)                                                                     |
-| statement `name(...)`                                            | a call statement when the parentheses end the statement at a line end, separator or comment, also after x86 decorators, which become `decorator` children (`_ASM_EXTABLE(1b, 3b)`, `ENTRY_P2ALIGN (STRCHR, 5)`, `CMP_R1_S2_VMM (%VMM(0), (%rsi), %VMM(1), %k1){%k2}`)                                                |
-| statement `name(...)` and operands                               | an `instruction` whose `mnemonic` is the call, when `(` follows the name directly and a blank and an operand follow the parentheses (`__ASM_SIZE(push,) %__ASM_REG(dx)`, `W(svc) #0` in ARM). A first argument that is an instruction word of the dialect and nothing else is a `mnemonic` (`W(ldr)`, `TUSER(ldrb)`) |
-| instruction name before `(`                                      | a call when `(` follows directly (`PLD( pld [r1] )`, `BX(ip)`), and the instruction when a blank separates them (`lgdt (%eax)`)                                                                                                                                                                                      |
-| `name(...):`                                                     | a `label` whose `name` is the call (`L(loop):`)                                                                                                                                                                                                                                                                      |
-| line end inside a call                                           | a blank, at any nesting depth inside the call                                                                                                                                                                                                                                                                        |
-| argument                                                         | empty, one item, or a run of items                                                                                                                                                                                                                                                                                   |
-| item                                                             | an instruction operand (an Intel operand in Intel mode), a pp-number or a probe argument                                                                                                                                                                                                                             |
-| probe argument                                                   | `probe_argument` with the fields `size` and `operand`, a size (an integer, a negated integer or a name) glued to `@` and an operand (`4@%eax`, `-4@8(%esp)`, `LP_SIZE@%RDI_LP`, `8@x0`)                                                                                                                              |
-| statement in an argument                                         | split at the dialect's separator ([scanner.md](scanner.md)), and may start with labels (`EXC(1: movw (%esi), %bx)`)                                                                                                                                                                                                  |
-| blank, then `[`, `(`, or an operator directly before its operand | the next item (`pld [r1, #-4]`, `movw (%esi)`, `jmp *%\reg`)                                                                                                                                                                                                                                                         |
-| operator with blanks on both sides                               | a binary operator (`i + 2`)                                                                                                                                                                                                                                                                                          |
-| digit word                                                       | an assembler number when one matches the whole word (`1f`, `1.5`, `1e+5`), otherwise a pp-number                                                                                                                                                                                                                     |
-| pp-number                                                        | one `identifier`, an assembler number token followed by the scanner's glued text (`128_more`, `28bytes`)                                                                                                                                                                                                             |
-| call glued to a name                                             | a `concatenation` where a value stands (`.word F(x).y`)                                                                                                                                                                                                                                                              |
+| Construct                          | Reading                                                                                                                                                                                                                                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name(`                            | `macro_call` with the fields `function` and `arguments`, except AT&T memory, whose parentheses start with a register, or with a comma that an index or a scale follows (`sym(%rip)`, `t(,%rax,8)`, `4(,1)`). Otherwise `(,` opens a call whose first argument is empty (`F(, x y)`) |
+| `name (`                           | a call (`.word F (1)`), and two arguments where GNU as keeps the blank in a macro list (`m F (1)` in x86 (GAS) and Assembly)                                                                                                                                                        |
+| statement `name(...)`              | a call statement when the parentheses end the statement at a line end, separator or comment, also after x86 decorators, which become `decorator` children (`_ASM_EXTABLE(1b, 3b)`, `ENTRY_P2ALIGN (STRCHR, 5)`, `CMP_R1_S2_VMM (%VMM(0), (%rsi), %VMM(1), %k1){%k2}`)               |
+| statement `name(...)` and operands | an `instruction` whose `mnemonic` is the call, when `(` follows the name directly and a blank and an operand follow the parentheses (`__ASM_SIZE(push,) %__ASM_REG(dx)`, `W(svc) #0` in ARM)                                                                                        |
+| instruction name before `(`        | a call when `(` follows directly (`PLD( pld [r1] )`, `BX(ip)`), and the instruction when a blank separates them (`lgdt (%eax)`)                                                                                                                                                     |
+| `name(...):`                       | a `label` whose `name` is the call (`L(loop):`)                                                                                                                                                                                                                                     |
+| line end inside a call             | after `,`, a separator or a binary operator the next line goes on, at any nesting depth inside the call. Any other line end closes the call                                                                                                                                         |
+| argument                           | empty, one token or a run of tokens, split at commas outside parentheses, as cpp splits it ([cpp.md](sources/cpp.md#macro-calls))                                                                                                                                                   |
+| token                              | a token of a macro call argument ([Call arguments](#call-arguments)), `;`, `[`, `]` and the assembler's comment characters, which mean nothing to cpp                                                                                                                               |
+| digit word                         | an assembler number when one matches the whole word (`1f`, `1.5`, `1e+5`), otherwise a pp-number                                                                                                                                                                                    |
+| pp-number                          | one `identifier`, an assembler number token followed by the scanner's glued text (`128_more`, `28bytes`)                                                                                                                                                                            |
+| call glued to a name               | a `concatenation` where a value stands (`.word F(x).y`)                                                                                                                                                                                                                             |
 
-Arguments may span lines, and a blank may stand between the macro name and `(`. The rules for
-instruction names and for blanks inside arguments choose by shape, because the reading of the
-preprocessor depends on `#define`s the parser does not see. `.macro` arguments follow GNU as instead
-([Call arguments](#call-arguments)).
-
-A SystemTap probe in assembler code stores its arguments as a string in the note section
-(`.ascii #x`). Each argument is `N@OP`, an optional size `[-]1`, `2`, `4` or `8` and an operand of
-the architecture. In the source the size may be a macro name (`LP_SIZE`). The `@` belongs to a probe
-argument when it is glued to the size and an operand starts right after it, and in ARM that comes
-before the `@` comment. Where a relocation fits, after a name, a word after the `@` stays a
-relocation specifier (`sym@PLT`).
+Arguments go on to the next line after `,`, `;` or an operator, and a blank may stand between the
+macro name and `(`. The rule for instruction names before `(` chooses by shape, because the reading
+of the preprocessor depends on `#define`s the parser does not see. `.macro` arguments follow the
+assembler instead ([Call arguments](#call-arguments)). A SystemTap probe argument (`4@%eax`,
+`-4@8(%esp)`) is a run like any other.
 
 The glued text of a pp-number takes the dialect's name characters, `$` included in GNU syntax. GCC
 and clang in assembler mode end a pp-number at `$`. A sign ends the glued text, so `0x1e+2` is an
 expression.
 
 The scanner state holds the number of open calls. A call marker raises it. The call's `)`, read by
-the scanner, and the call's zero-width closing token lower it. While the count is positive a line
-end is a blank before the next item of a run, and otherwise a hidden extra token. An unclosed call
-takes the following lines as arguments up to the next `)`, as an unclosed `/*` takes them as a
-comment.
+the scanner, and the call's zero-width closing token lower it. Every comma that separates items
+(`callComma`), every separator and every binary operator may be followed by the call's line end,
+`_call_newline`, a hidden token the scanner returns only while the count is positive. Anywhere else
+a line end closes the call, so `m (` or `WRAP(nop` at the end of a line being typed leaves the
+lines below as they were. In 265 multi-line calls of the Linux, glibc and FFmpeg sources, every
+line inside a call ends with `,`, `;`, an operator or a join. Outside error recovery a call
+therefore never crosses a line end it did not take as `_call_newline`. During recovery every
+token is valid, so a line end while a call is open closes the call there, one call per token, and
+recovery cannot carry a call over a line end. The rule needs no column: tree-sitter computes the
+column by reading the line again from its start, which would cost every token in a long line.
 
 The top-level tokens are `_end`, the instruction name that starts a statement, the macro name and
 the directive keywords. None of them is valid inside a call, which `test/c/calls.c` checks by
@@ -679,5 +739,5 @@ error recovery sets it to zero as well.
 
 Limits:
 
-- `push(%rax)` reads as a call, and `X(a -1)` as two items.
+- `push(%rax)` reads as a call.
 - `F(x)y` reads as one concatenation. cpp puts a blank before `y` when the expansion ends in a name.

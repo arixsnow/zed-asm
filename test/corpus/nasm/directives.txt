@@ -71,6 +71,32 @@ section .rodata, align=4
     argument: (identifier)))
 
 ================================================================================
+A colon after section or segment begins the section name
+================================================================================
+
+section: .data
+section :.mysec
+segment:.x
+[section :.y]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)))
+
+================================================================================
 Declarations with symbol types, sizes and alignments
 ================================================================================
 
@@ -465,3 +491,31 @@ extern window:BYTE:010040H
       (identifier))
     argument: (symbol_type
       (integer))))
+
+================================================================================
+A brace after a symbol type is a group, and an open one ends with its line
+================================================================================
+
+global start:function{
+nop
+extern f:function {a}, g
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type
+      (identifier))
+    argument: (argument_list))
+  (instruction
+    mnemonic: (mnemonic))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type
+      (identifier))
+    argument: (argument_list
+      (identifier))
+    argument: (identifier)))

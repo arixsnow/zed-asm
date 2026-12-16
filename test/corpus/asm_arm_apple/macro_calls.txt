@@ -1,5 +1,5 @@
 ================================================================================
-Statements in a C macro argument split at %%, and a ; comment ends with the argument
+A C macro argument holds %% and ; as tokens
 ================================================================================
 
 X(nop %% ret ; done, y)
@@ -13,8 +13,8 @@ nop %% ret
     arguments: (argument_list
       argument: (argument
         (identifier)
+        (identifier)
         (identifier))
-      (line_comment)
       argument: (identifier)))
   (instruction
     mnemonic: (mnemonic))
@@ -96,20 +96,20 @@ W(mov) x0, #1
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (immediate
       value: (integer)))
   (instruction
     mnemonic: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (mnemonic)))
+        argument: (identifier)))
     operand: (register)
     operand: (immediate
       value: (integer))))
 
 ================================================================================
-A # inside a C macro call argument is an immediate, after a blank or glued
+A # inside a C macro call argument is a token of the run, after a blank or glued
 ================================================================================
 
 ARM(	svc	#0x123456	)
@@ -124,19 +124,16 @@ ARM(svc#0x123456)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer)))))
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (immediate
-          value: (integer))))))
+        (integer)))))

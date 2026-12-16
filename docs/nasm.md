@@ -153,8 +153,23 @@ the start of a statement they are always directives. `bits:`, `global:`, `extern
 labels (yasm rejects the data words), and a format directive followed by a colon is a label in every
 other output format. In an expression `section`, `db`, `align` and `global` are symbols to nasm.
 
+After a symbol type, a declaration takes words such as `hidden` and `weak` and then a size
+(`global f:function hidden 4`). The grammar also reads a brace group there, as it does after other
+directive words, so an open `{` ends with its line. nasm rejects the group
+(`global f:function {4}`).
+
 A word with no colon is a label when a data, reserve, `times`, `equ` or `incbin` word follows it
-(`x db 1`). nasm also reads `start nop` as a label and an instruction, because it knows `nop`.
+(`x db 1`). nasm also reads `start nop` as a label and an instruction, because it knows `nop`. A
+word followed by `:` is a label wherever a label fits, also right after a name that may take Intel
+operands, but only as the first label of its line, so `%%l db :` and `outer: inner: nop` are
+errors, before and after an edit.
+
+A directive that takes parameters is a standard macro in nasm, so a colon after its word goes into
+its argument. Only `section` and `segment` assemble that way, because the section name is the first
+word of the argument whatever it holds: `section :.mysec` names the section `:.mysec`, and
+`section: .data` names it `:`. `bits: 64`, `global: x` and the other directives are errors in both
+assemblers. Inside brackets nasm rejects a colon glued to the word (`[section: .data]`) and yasm
+accepts it.
 
 Data lists take `%(...)`, a size before parentheses (`dw byte (?, 44)`), and `dup` with an optional
 size before its list. A list may hold lists, but not as its last item. `db 2 dup (2 dup (0), 1)`
@@ -163,36 +178,38 @@ of its line may end with anything, so typing a nested list never changes the lin
 
 ## Preprocessor
 
-| Directives                                                                                                     | Argument                                                                  | yasm |
-| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---- |
-| `%define` `%xdefine` `%idefine` `%ixdefine`                                                                    | name, optional `(params)`, raw value                                      | yes  |
-| `%undef`                                                                                                       | name                                                                      | yes  |
-| `%assign` `%iassign`                                                                                           | name, expression                                                          | yes  |
-| `%defstr` `%idefstr` `%deftok` `%ideftok` `%defalias` `%idefalias` `%undefalias` `%strcat` `%strlen` `%substr` | name, raw                                                                 | no   |
-| `%macro` `%imacro`                                                                                             | name, parameter count (`1`, `1-3`, `0-*`, `1+`, `1.nolist`), raw defaults | yes  |
-| `%rmacro` `%irmacro`                                                                                           | read as `%macro` with a "reserved directive" warning                      | no   |
-| `%endmacro` (a name after it is accepted)                                                                      | -                                                                         | yes  |
-| `%unmacro` `%unimacro`, `%exitmacro`                                                                           | name and count, none for `%exitmacro`                                     | no   |
-| `%rotate`                                                                                                      | expression                                                                | yes  |
-| `%if` `%elif`                                                                                                  | expression                                                                | yes  |
-| `%ifn` `%elifn`                                                                                                | expression                                                                | no   |
-| `%ifdef` `%ifndef` `%elifdef` `%elifndef`, `%ifctx` `%ifnctx`                                                  | one or more names                                                         | yes  |
-| `%ifmacro` `%ifnmacro`                                                                                         | name and parameter count                                                  | yes  |
-| `%ifidn` `%ifidni` `%ifnidn`                                                                                   | raw tokens, two comma-separated lists                                     | yes  |
-| `%ifid` `%ifnum` `%ifstr` `%iftoken` `%ifempty` `%ifdirective` `%ifdifi`                                       | raw tokens                                                                | no   |
-| `%ifenv` `%ifnenv`                                                                                             | one or more names, strings or `%!NAME`                                    | no   |
-| `%ifdefalias` `%ifndefalias`                                                                                   | one or more names                                                         | no   |
-| `%iffile`, `%ifusing`, `%ifusable`, and their `n` forms                                                        | a file or package name                                                    | no   |
-| `%else` `%endif`                                                                                               | text after them is ignored with a warning                                 | yes  |
-| `%rep`                                                                                                         | optional `.nolist`, then an expression, required                          | yes  |
-| `%endrep` `%exitrep`                                                                                           | -                                                                         | yes  |
-| `%include`                                                                                                     | string                                                                    | yes  |
-| `%pathsearch` `%depend` `%use`                                                                                 | name and string (`%pathsearch`), string (`%depend`), name (`%use`)        | no   |
-| `%push` `%pop` `%repl`                                                                                         | context name                                                              | yes  |
-| `%arg` `%local` `%stacksize`                                                                                   | raw                                                                       | no   |
-| `%error` `%warning` `%fatal`                                                                                   | raw message                                                               | yes  |
-| `%line` `%clear`                                                                                               | raw                                                                       | yes  |
-| `%pragma` `%null`                                                                                              | raw                                                                       | no   |
+| Directives                                                                                                     | Argument                                                                                   | yasm |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---- |
+| `%define` `%xdefine` `%idefine` `%ixdefine`                                                                    | name, optional `(params)`, raw value                                                       | yes  |
+| `%undef`                                                                                                       | name                                                                                       | yes  |
+| `%assign` `%iassign`                                                                                           | name, expression                                                                           | yes  |
+| `%defstr` `%idefstr` `%deftok` `%ideftok` `%defalias` `%idefalias` `%undefalias` `%strcat` `%strlen` `%substr` | name, raw                                                                                  | no   |
+| `%macro` `%imacro`                                                                                             | name, parameter count (`1`, `1-3`, `0-*`, `1+`, `1.nolist`), raw defaults                  | yes  |
+| `%rmacro` `%irmacro`                                                                                           | read as `%macro` with a "reserved directive" warning                                       | no   |
+| `%endmacro` (a name after it is accepted)                                                                      | -                                                                                          | yes  |
+| `%unmacro` `%unimacro`, `%exitmacro`                                                                           | name and count, none for `%exitmacro`                                                      | no   |
+| `%rotate`                                                                                                      | expression                                                                                 | yes  |
+| `%if` `%elif`                                                                                                  | expression                                                                                 | yes  |
+| `%ifn` `%elifn`                                                                                                | expression                                                                                 | no   |
+| `%ifdef` `%ifndef` `%elifdef` `%elifndef`, `%ifctx` `%ifnctx`                                                  | one or more names                                                                          | yes  |
+| `%ifmacro` `%ifnmacro`                                                                                         | name and parameter count                                                                   | yes  |
+| `%ifidn` `%ifidni` `%ifnidn`                                                                                   | raw tokens, two comma-separated lists                                                      | yes  |
+| `%ifid` `%ifnum` `%ifstr` `%iftoken` `%ifempty` `%ifdirective` `%ifdifi`                                       | raw tokens                                                                                 | no   |
+| `%ifenv` `%ifnenv`                                                                                             | one or more names, strings or `%!NAME`                                                     | no   |
+| `%ifdefalias` `%ifndefalias`                                                                                   | one or more names                                                                          | no   |
+| `%iffile`, `%ifusing`, `%ifusable`, and their `n` forms                                                        | a file or package name                                                                     | no   |
+| `%else` `%endif`                                                                                               | text after them is ignored with a warning                                                  | yes  |
+| `%rep`                                                                                                         | optional `.nolist`, then an expression, required                                           | yes  |
+| `%endrep` `%exitrep`                                                                                           | -                                                                                          | yes  |
+| `%include` `%require` `%depend`                                                                                | string, or a name that expands to one                                                      | yes  |
+| `%pathsearch`                                                                                                  | name, file name                                                                            | no   |
+| `%use`                                                                                                         | package name                                                                               | no   |
+| `%push` `%pop` `%repl`                                                                                         | context name                                                                               | yes  |
+| `%arg` `%local` `%stacksize`                                                                                   | raw                                                                                        | no   |
+| `%error` `%warning` `%fatal`                                                                                   | raw message                                                                                | yes  |
+| `%line`                                                                                                        | line number, `+n` or `-n` touching it, file name ([line markers](grammar.md#line-markers)) | yes  |
+| `%clear`                                                                                                       | raw                                                                                        | yes  |
+| `%pragma` `%null`                                                                                              | raw                                                                                        | no   |
 
 Every `%if` form above also has an `%elif` form and a negated `n` form, read from `asm/pptok.dat`.
 
@@ -253,7 +270,7 @@ so it reads the shapes a macro can take:
 | a function-like call in any expression     | `[GOTOFF(eax, PW_ONE)]`, `f (1)`               | `macro_call`                        |
 | a call statement, parentheses end the line | `g(1, 2)`, `ERR(rdpid ax)`                     | `macro_call`                        |
 | a preprocessor function                    | `%chr(40, 41)`, `%str(%1)`                     | `macro_call`                        |
-| a `%map` macro with subparameters          | `%map(alpha:("!"):2, foo)`                     | `macro_reference`                   |
+| a `%map` call, its arguments token runs    | `%map(alpha:("!"):2, foo)`                     | `macro_call`, the runs `argument`   |
 | braces protect commas                      | `m {1, 2}, 3`, `struc {s}`, `align {4}`        | `argument_list`                     |
 | parentheses holding a comma, in a call     | `g((1, 2))`                                    | `argument_list`                     |
 | a call names a label or an `equ`           | `EXTN(f):`, `f(y) nop`, `f(y) equ 2`           | `label`, `assignment`               |

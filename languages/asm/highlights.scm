@@ -54,6 +54,8 @@
 
 (block_comment) @comment
 
+(ignored_text) @comment
+
 (preproc_comment) @comment
 
 (directive_name) @keyword.directive @preproc
@@ -83,9 +85,6 @@
 
 (relocation
     specifier: (identifier) @attribute)
-
-(probe_argument
-    "@" @punctuation.special)
 
 (numeric_label) @label
 

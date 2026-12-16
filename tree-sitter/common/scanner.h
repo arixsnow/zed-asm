@@ -40,7 +40,9 @@ enum SemicolonMode {
 #define ASM_GNU_SYNTAX             1
 #define ASM_HASH_IMMEDIATES        1
 #define ASM_HASH_NEEDS_VALUE       1
+#define ASM_HASH_COMMENTS          1
 #define ASM_AT_COMMENTS            1
+#define ASM_SLASH_COMMENTS         1
 #define ASM_DOLLAR_IMMEDIATES      1
 #define ASM_DARWIN_LOCALS          0
 #define ASM_DARWIN_ARGUMENTS       0
@@ -71,7 +73,9 @@ enum SemicolonMode {
 #define ASM_GNU_SYNTAX             1
 #define ASM_HASH_IMMEDIATES        1
 #define ASM_HASH_NEEDS_VALUE       0
+#define ASM_HASH_COMMENTS          0
 #define ASM_AT_COMMENTS            1
+#define ASM_SLASH_COMMENTS         0
 #define ASM_DOLLAR_IMMEDIATES      1
 #define ASM_DARWIN_LOCALS          0
 #define ASM_DARWIN_ARGUMENTS       0
@@ -102,7 +106,9 @@ enum SemicolonMode {
 #define ASM_GNU_SYNTAX             1
 #define ASM_HASH_IMMEDIATES        1
 #define ASM_HASH_NEEDS_VALUE       0
+#define ASM_HASH_COMMENTS          0
 #define ASM_AT_COMMENTS            0
+#define ASM_SLASH_COMMENTS         0
 #define ASM_DOLLAR_IMMEDIATES      0
 #define ASM_DARWIN_LOCALS          1
 #define ASM_DARWIN_ARGUMENTS       1
@@ -133,7 +139,9 @@ enum SemicolonMode {
 #define ASM_GNU_SYNTAX             1
 #define ASM_HASH_IMMEDIATES        0
 #define ASM_HASH_NEEDS_VALUE       0
+#define ASM_HASH_COMMENTS          1
 #define ASM_AT_COMMENTS            0
+#define ASM_SLASH_COMMENTS         1
 #define ASM_DOLLAR_IMMEDIATES      1
 #define ASM_DARWIN_LOCALS          0
 #define ASM_DARWIN_ARGUMENTS       0
@@ -164,7 +172,9 @@ enum SemicolonMode {
 #define ASM_GNU_SYNTAX             0
 #define ASM_HASH_IMMEDIATES        0
 #define ASM_HASH_NEEDS_VALUE       0
+#define ASM_HASH_COMMENTS          0
 #define ASM_AT_COMMENTS            0
+#define ASM_SLASH_COMMENTS         0
 #define ASM_DOLLAR_IMMEDIATES      0
 #define ASM_DARWIN_LOCALS          0
 #define ASM_DARWIN_ARGUMENTS       0
@@ -193,6 +203,9 @@ enum TokenType {
     COMMENT_LINE,
     COMMENT_NEWLINE,
     HASH,
+    LINE_MARK,
+    LINE_TEXT_MARK,
+    AFTER_LABEL,
     DOLLAR,
     DOLLAR_NAME,
     AT_ATTACHED,
@@ -202,7 +215,11 @@ enum TokenType {
     PREPROC_ARGUMENT,
     BRACKET_ARGUMENT,
     RAW_WORD,
+    SECTION_NAME,
+    IGNORED_TEXT,
+    OPCODE_EXTENSION,
     TRAILING_ARGUMENT,
+    LINE_FILE,
     PREPROC_LINE_END,
     HEADER_NAME,
     PREPROC_CONDITION,
@@ -215,6 +232,10 @@ enum TokenType {
     UNCLOSED_ADDRESS,
     UNCLOSED_ARGUMENTS,
     UNCLOSED_CALL,
+    UNCLOSED_RUN,
+    UNCLOSED_GROUP,
+    UNCLOSED_PARAMETERS,
+    UNCLOSED_QUESTION,
     MISSING_OPERAND,
     MISSING_LABEL_OPERAND,
     MISSING_ARGUMENT,
@@ -225,6 +246,7 @@ enum TokenType {
     MISSING_NAME,
     MISSING_IDENTIFIER,
     MISSING_SYMBOL,
+    MISSING_PARAMETER,
     MISSING_RELOCATION,
     GLOBAL_LABEL_NAME,
     LOCAL_LABEL_NAME,
@@ -238,10 +260,10 @@ enum TokenType {
     GLUED_LOCAL,
     GLUED_CONTEXT,
     GLUED_EXPANSION,
+    GLUED_MARK,
+    GLUED_LITERAL,
     BLANK,
     JOINING_BLANK,
-    QUOTED_ARGUMENT,
-    BRACKETED_ARGUMENT,
     KEYWORD_WORD,
     PREFIX_WORD,
     PREFIX_SEMICOLON,
@@ -276,14 +298,12 @@ enum TokenType {
     STATEMENT_CALL,
     BRACE_OPEN,
     OPERAND_GAP,
-    REFERENCE_COLON,
     PREPROC_FUNCTION,
     LIST_OPEN,
     INDEX_OPEN,
     MEMORY_COMMA,
     BRACKET_COLON,
     SEGMENT_COLON,
-    LABEL_COLON,
     RANGE_DASH,
     WRITEBACK_BANG,
     LIST_CARET,
@@ -291,9 +311,7 @@ enum TokenType {
     CALL_NEWLINE,
     CALL_RESET,
     CALL_MNEMONIC,
-    WRAPPED_MNEMONIC,
     PERCENT_CALL,
-    PROBE_AT,
     CALL_GAP,
     RELOCATION_SUFFIX,
     MEMORY_ADDRESS,
@@ -335,17 +353,45 @@ enum TokenType {
     REPEAT_CLOSE,
     MACRO_OPEN,
     IF_OPEN,
+    IF_NAME_OPEN,
+    IF_TEXT_OPEN,
+    IF_COMPARE_OPEN,
+    IF_STRINGS_OPEN,
     REPT_OPEN,
     IRP_OPEN,
     IRPC_OPEN,
-    BLANK_SEPARATED_DIRECTIVE,
-    FLOAT_DATA_DIRECTIVE,
+    NONE_DIRECTIVE,
+    REST_DIRECTIVE,
+    END_DIRECTIVE,
+    EXPRESSIONS_DIRECTIVE,
+    OPTIONAL_EXPRESSIONS_DIRECTIVE,
+    FLOATS_DIRECTIVE,
     FLOAT_SPACE_DIRECTIVE,
+    NAME_DIRECTIVE,
+    NAMES_DIRECTIVE,
+    OPTIONAL_NAME_DIRECTIVE,
+    NAME_EXPRESSIONS_DIRECTIVE,
+    STRINGS_DIRECTIVE,
     STRING_DIRECTIVE,
+    OPTIONAL_STRING_DIRECTIVE,
+    STRING_EXPRESSIONS_DIRECTIVE,
+    TEXT_DIRECTIVE,
+    WORD_DIRECTIVE,
+    WORDS_DIRECTIVE,
+    TYPE_DIRECTIVE,
+    SYMVER_DIRECTIVE,
+    REGISTERS_DIRECTIVE,
+    CFI_ESCAPE_DIRECTIVE,
+    SEH_HANDLER_DIRECTIVE,
+    ATTRIBUTE_DIRECTIVE,
+    ATTRIBUTE_SUBSECTION_DIRECTIVE,
+    INSN_DIRECTIVE,
+    TITLE_DIRECTIVE,
+    RELOC_DIRECTIVE,
+    FUNC_DIRECTIVE,
+    VERSION_DIRECTIVE,
     ALTMACRO,
     NOALTMACRO,
-    CFI_REGISTER_DIRECTIVE,
-    UNWIND_REGISTER_DIRECTIVE,
     LINKER_HINT_DIRECTIVE,
     INTEL_SYNTAX,
     ATT_SYNTAX,
@@ -367,6 +413,7 @@ enum TokenType {
     PREPROC_SET,
     PREPROC_ASSIGN,
     PREPROC_MACRO,
+    PREPROC_LINE,
     STRUC_OPEN,
     ISTRUC_OPEN,
     STRUC_CLOSE,
@@ -412,6 +459,7 @@ enum {
 #define ALTMACRO_BIT       0x08U
 #define CLOSED_ITEM_BIT    0x10U
 #define COMMENT_LINE_BIT   0x20U
+#define ENDED_INPUT_BIT    0x40U
 #define OPEN_CALLS_BYTES   4U
 #define BYTE_BITS          8U
 #define BYTE_MASK          0xFFU
@@ -486,6 +534,7 @@ enum ElementBits {
 
 struct Scanner {
     bool closed_input;
+    bool ended_input;
     bool closed_item;
     bool comment_line;
     bool altmacro;
@@ -990,10 +1039,19 @@ static inline bool colon_joins(const bool *valid)
     return ASM_ARM_OPERANDS && !ASM_X86_OPERANDS && valid[JOINING_BLANK];
 }
 
+static inline bool separates_list(const bool *valid)
+{
+    return ASM_GNU_SYNTAX && valid[BLANK] && !valid[JOINING_BLANK];
+}
+
 static bool blank_fits(int32_t codepoint, const bool *valid, TSSymbol *symbol)
 {
     const bool scrubbed = scrubs_blank(valid);
 
+    if (separates_list(valid)) {
+        *symbol = BLANK;
+        return scrubber_keeps_blank(codepoint);
+    }
     if (scrubbed && scrubber_keeps_blank(codepoint)) {
         *symbol = valid[BLANK] ? BLANK : JOINING_BLANK;
         return true;
@@ -1116,6 +1174,11 @@ static inline bool starts_statement(TSSymbol symbol)
     return symbol >= FIRST_STATEMENT_KEYWORD && symbol <= MACRO_NAME;
 }
 
+static inline bool cpp_passes(int32_t codepoint)
+{
+    return codepoint == '#' || codepoint == '@' || codepoint == ';';
+}
+
 static inline bool scanner_dispatches(int32_t codepoint)
 {
     if (ASM_GNU_SYNTAX) {
@@ -1125,7 +1188,6 @@ static inline bool scanner_dispatches(int32_t codepoint)
 }
 
 static const TSSymbol PLAIN_COLONS[] = {
-    LABEL_COLON,
     ALIGNMENT_COLON,
     CONDITIONAL_COLON,
     RELOCATION_COLON,
@@ -1156,15 +1218,10 @@ static inline bool top_level(const bool *valid)
     return valid[END] || range_valid(valid, FIRST_STATEMENT_KEYWORD, MACRO_NAME);
 }
 
-static inline bool call_statement_fits(const bool *valid, bool in_call)
-{
-    return in_call && !valid[ERROR_SENTINEL] && valid[SEPARATOR];
-}
-
-static inline bool closable(const bool *valid, const struct Scanner *scanner)
+static inline bool closable(const bool *valid)
 {
     return !valid[ERROR_SENTINEL]
-        && (!valid[SEPARATOR] || call_statement_fits(valid, scanner->open_calls > 0))
+        && !valid[SEPARATOR]
         && range_valid(valid, FIRST_CLOSING_TOKEN, LAST_CLOSING_TOKEN);
 }
 
@@ -1183,8 +1240,37 @@ static inline bool starts_operator(int32_t codepoint)
         || codepoint == '^';
 }
 
+static bool continues_parameters(int32_t codepoint, const bool *valid)
+{
+    if (codepoint == ')') {
+        return true;
+    }
+    if (ASM_PERCENT_MACROS) {
+        return codepoint == ','
+            || codepoint == '='
+            || codepoint == '&'
+            || codepoint == '!'
+            || codepoint == '+'
+            || codepoint == '/'
+            || codepoint == '$'
+            || codepoint == '?'
+            || codepoint == '@'
+            || is_alpha(codepoint);
+    }
+    return codepoint == '.' || (codepoint == ',' && !valid[MISSING_PARAMETER]);
+}
+
 static bool continues_open(int32_t codepoint, const bool *valid)
 {
+    if (valid[UNCLOSED_RUN] || valid[UNCLOSED_CALL]) {
+        return true;
+    }
+    if (valid[UNCLOSED_GROUP]) {
+        return codepoint != ',';
+    }
+    if (valid[UNCLOSED_PARAMETERS] && continues_parameters(codepoint, valid)) {
+        return true;
+    }
     if (starts_operator(codepoint) && valid[REMAINDER]) {
         return true;
     }
@@ -1205,6 +1291,8 @@ static bool continues_open(int32_t codepoint, const bool *valid)
                 || valid[UNCLOSED_BRACE]
                 || (valid[UNCLOSED_MEMORY] && !valid[REGISTER])
                 || (ASM_PERCENT_MACROS && valid[UNCLOSED_ADDRESS]);
+        case ':':
+            return valid[UNCLOSED_QUESTION];
         case '%':
             return ASM_X86_OPERANDS && !ASM_INTEL_ONLY && valid[REGISTER];
         default:
@@ -1239,7 +1327,8 @@ static bool missing_continues(int32_t codepoint, const bool *valid)
         || (valid[MISSING_EXPRESSION] && starts_missing_expression(codepoint, valid))
         || (valid[MISSING_NAME] && starts_name(codepoint))
         || (valid[MISSING_IDENTIFIER] && is_alpha(codepoint))
-        || (valid[MISSING_SYMBOL] && starts_symbol(codepoint));
+        || (valid[MISSING_SYMBOL] && starts_symbol(codepoint))
+        || (valid[MISSING_PARAMETER] && (is_alpha(codepoint) || codepoint == '.'));
 }
 
 static bool closes_before(int32_t codepoint, const bool *valid)
@@ -1349,45 +1438,6 @@ static bool skip_block_comment(TSLexer *lexer)
     return false;
 }
 
-static __attribute__((cold, noinline)) bool argument_comment(TSLexer *lexer, const bool *valid)
-{
-    uint32_t depth = 0;
-
-    if (!valid[LINE_COMMENT]) {
-        return false;
-    }
-    while (!at_line_end(lexer)
-        && (depth > 0 || (lexer->lookahead != ',' && lexer->lookahead != ')'))) {
-        if (is_quote(lexer->lookahead)) {
-            skip_quoted(lexer);
-            continue;
-        }
-        if (lexer->lookahead == '/') {
-            advance_comment(lexer);
-            if (lexer->lookahead == '*') {
-                skip_block_comment(lexer);
-            } else if (lexer->lookahead == '/') {
-                while (!at_line_end(lexer)) {
-                    advance_comment(lexer);
-                }
-            }
-            continue;
-        }
-        if (lexer->lookahead == '(') {
-            depth++;
-        } else if (lexer->lookahead == ')') {
-            depth--;
-        }
-        advance_comment(lexer);
-    }
-    return finish_token(lexer, LINE_COMMENT);
-}
-
-static bool assembler_comment(TSLexer *lexer, const bool *valid, bool in_call, bool line_start)
-{
-    return in_call ? argument_comment(lexer, valid) : line_comment(lexer, valid, line_start);
-}
-
 static bool directive_follows(TSLexer *lexer)
 {
     if (!advance_blanks(lexer, NULL) || lexer->lookahead != '.') {
@@ -1397,36 +1447,11 @@ static bool directive_follows(TSLexer *lexer)
     return is_alpha(lexer->lookahead);
 }
 
-static bool scan_slash(TSLexer *lexer, const bool *valid, bool closing, bool line_start)
-{
-    advance(lexer);
-    if (lexer->lookahead == '/') {
-        return line_comment(lexer, valid, line_start);
-    }
-    if (closing && lexer->lookahead != '*' && closes_before('/', valid)) {
-        return close_construct(lexer, valid);
-    }
-    return false;
-}
-
-static bool probe_operand_follows(const TSLexer *lexer, const bool *valid)
-{
-    const int32_t next = lexer->lookahead;
-
-    if (is_blank(next) || at_line_end(lexer)) {
-        return false;
-    }
-    return !valid[AT_ATTACHED] || !is_alpha(next);
-}
-
 static bool scan_at(TSLexer *lexer, const bool *valid, bool recovering, bool glued, bool closing,
-    bool in_call, bool line_start)
+    bool line_start)
 {
     advance(lexer);
     if (!recovering) {
-        if (glued && valid[PROBE_AT] && probe_operand_follows(lexer, valid)) {
-            return finish_token(lexer, PROBE_AT);
-        }
         if (glued && valid[AT_ATTACHED]) {
             return finish_token(lexer, AT_ATTACHED);
         }
@@ -1437,12 +1462,9 @@ static bool scan_at(TSLexer *lexer, const bool *valid, bool recovering, bool glu
         }
     }
     if (ASM_AT_COMMENTS) {
-        return assembler_comment(lexer, valid, in_call, line_start);
+        return line_comment(lexer, valid, line_start);
     }
-    if (closing) {
-        return close_construct(lexer, valid);
-    }
-    return false;
+    return closing && closes_before('@', valid) && close_construct(lexer, valid);
 }
 
 static bool semicolon_comment(TSLexer *lexer, const bool *valid, bool line_start)
@@ -1466,26 +1488,18 @@ static bool semicolon_comment(TSLexer *lexer, const bool *valid, bool line_start
 }
 
 static bool scan_semicolon(TSLexer *lexer, const bool *valid, bool recovering, bool closing,
-    bool in_call, bool line_start)
+    bool line_start)
 {
-    if (valid[PREFIX_SEMICOLON]) {
+    if (valid[PREFIX_SEMICOLON] && !recovering) {
         advance(lexer);
         return finish_token(lexer, PREFIX_SEMICOLON);
     }
-    if (ASM_GNU_SYNTAX
-        && ASM_SEMICOLONS != SEMICOLON_COMMENTS
-        && call_statement_fits(valid, in_call)) {
-        advance(lexer);
-        return finish_token(lexer, SEPARATOR);
-    }
-    if ((ASM_SEMICOLONS == SEMICOLON_SEPARATES
-            || (ASM_SEMICOLONS == SEMICOLON_HEURISTIC && in_call))
-        && closing) {
+    if (ASM_SEMICOLONS == SEMICOLON_SEPARATES && closing) {
         return close_construct(lexer, valid);
     }
     advance(lexer);
     if (ASM_SEMICOLONS == SEMICOLON_COMMENTS) {
-        return assembler_comment(lexer, valid, in_call, line_start);
+        return line_comment(lexer, valid, line_start);
     }
     if (ASM_SEMICOLONS == SEMICOLON_SEPARATES) {
         if (!valid[SEPARATOR]) {
@@ -1595,24 +1609,41 @@ static bool raw_stops(int32_t codepoint, TSSymbol symbol)
     if (!ASM_GNU_SYNTAX && codepoint == ';') {
         return true;
     }
+    if (symbol == SECTION_NAME) {
+        return is_blank(codepoint)
+            || codepoint == ','
+            || codepoint == ';'
+            || (ASM_HASH_COMMENTS && codepoint == '#')
+            || (ASM_AT_COMMENTS && codepoint == '@');
+    }
     if (symbol == RAW_WORD) {
         return is_blank(codepoint) || codepoint == '=' || codepoint == ']';
     }
     return symbol == BRACKET_ARGUMENT && codepoint == ']';
 }
 
+static bool line_file_starts(const TSLexer *lexer, const struct Gap *gap)
+{
+    const int32_t first = lexer->lookahead;
+
+    return !at_line_end(lexer)
+        && !raw_stops(first, LINE_FILE)
+        && !is_quote(first)
+        && (gap->blanks > 0 || (first != '+' && first != '-'));
+}
+
 static bool raw_text_starts(const TSLexer *lexer, TSSymbol symbol)
 {
     return !at_line_end(lexer)
         && !raw_stops(lexer->lookahead, symbol)
-        && (symbol != RAW_WORD || !is_quote(lexer->lookahead));
+        && ((symbol != RAW_WORD && symbol != SECTION_NAME) || !is_quote(lexer->lookahead));
 }
 
 static bool scan_raw_text(TSLexer *lexer, TSSymbol symbol)
 {
     lexer->mark_end(lexer);
     while (!at_line_end(lexer) && !raw_stops(lexer->lookahead, symbol)) {
-        if (is_quote(lexer->lookahead)) {
+        if (symbol != SECTION_NAME && is_quote(lexer->lookahead)) {
             consume_quoted(lexer);
         } else if (lexer->lookahead == '\\') {
             advance(lexer);
@@ -1637,8 +1668,12 @@ static bool scan_raw_text(TSLexer *lexer, TSSymbol symbol)
 
 static bool raw_word_fits(const bool *valid, TSSymbol *symbol)
 {
-    if (valid[BRACKET_ARGUMENT] || valid[RAW_WORD]) {
-        *symbol = valid[BRACKET_ARGUMENT] ? BRACKET_ARGUMENT : RAW_WORD;
+    if (valid[BRACKET_ARGUMENT]) {
+        *symbol = BRACKET_ARGUMENT;
+        return true;
+    }
+    if (valid[RAW_WORD] || valid[SECTION_NAME]) {
+        *symbol = valid[RAW_WORD] ? RAW_WORD : SECTION_NAME;
         return true;
     }
     return false;
@@ -1695,8 +1730,16 @@ static enum ScanDecision scan_preproc_rest(TSLexer *lexer, const bool *valid)
     return decided(scan_raw_text(lexer, PREPROC_ARGUMENT));
 }
 
+static inline bool parameter_fits(const bool *valid)
+{
+    return valid[UNCLOSED_PARAMETERS] || valid[MISSING_PARAMETER];
+}
+
 static bool needs_second_character(int32_t first, const bool *valid)
 {
+    if (parameter_fits(valid)) {
+        return ASM_PERCENT_MACROS ? first == '/' || first == '$' || first == '?' : first == '.';
+    }
     if (valid[REMAINDER]
         && ((first == '=' && ASM_GNU_SYNTAX) || (first == '!' && !ASM_BANG_OPERATOR))) {
         return true;
@@ -1733,6 +1776,29 @@ static bool token_follows(TSLexer *lexer)
         return continues_label(lexer->lookahead);
     }
     return is_alpha(lexer->lookahead);
+}
+
+static bool parameter_follows(TSLexer *lexer)
+{
+    const int32_t first = lexer->lookahead;
+
+    advance(lexer);
+    if (!cross_joins(lexer, NULL)) {
+        return false;
+    }
+    if (first == '.') {
+        return lexer->lookahead == '.';
+    }
+    if (first == '/') {
+        return advance_blanks(lexer, NULL) && is_alpha(lexer->lookahead);
+    }
+    if (first == '?') {
+        return continues_label(lexer->lookahead);
+    }
+    return is_alpha(lexer->lookahead)
+        || lexer->lookahead == '@'
+        || lexer->lookahead == '?'
+        || lexer->lookahead == '$';
 }
 
 static void record_word_char(int32_t codepoint, char *word, size_t *length)
@@ -1881,10 +1947,15 @@ static enum ClosingDecision closing_decision(TSLexer *lexer, const bool *valid, 
     if (!needs_second_character(lexer->lookahead, valid)) {
         return CLOSING_UNDECIDED;
     }
-    if (token_follows(lexer)) {
+    if (parameter_fits(valid) ? parameter_follows(lexer) : token_follows(lexer)) {
         return CLOSING_STAYS_OPEN;
     }
     return CLOSING_CLOSES;
+}
+
+static inline bool label_allowed(const bool *valid, TSSymbol symbol)
+{
+    return valid[symbol] && !valid[AFTER_LABEL];
 }
 
 static bool label_fits(const bool *valid)
@@ -1898,6 +1969,27 @@ static bool label_fits(const bool *valid)
 static bool statement_role_fits(const bool *valid)
 {
     return valid[INSTRUCTION_NAME] || valid[MACRO_NAME] || statement_keyword_fits(valid);
+}
+
+static bool line_comment_starts(const bool *valid, bool recovering, bool line_start)
+{
+    return line_start || (!recovering && statement_role_fits(valid));
+}
+
+static bool scan_slash(TSLexer *lexer, const bool *valid, bool recovering, bool closing,
+    bool line_start)
+{
+    advance(lexer);
+    if (lexer->lookahead == '/'
+        || (ASM_SLASH_COMMENTS
+            && lexer->lookahead != '*'
+            && line_comment_starts(valid, recovering, line_start))) {
+        return line_comment(lexer, valid, line_start);
+    }
+    if (closing && lexer->lookahead != '*' && closes_before('/', valid)) {
+        return close_construct(lexer, valid);
+    }
+    return false;
 }
 
 static bool statement_word_fits(TSLexer *lexer, const bool *valid)
@@ -2167,25 +2259,56 @@ static const struct WordRole *cpp_directive(TSLexer *lexer)
     return word_role(word_entry(word), KIND_CPP_DIRECTIVES, ANY_SCOPE, ANY_CASE);
 }
 
+static TSSymbol line_mark(TSLexer *lexer)
+{
+    const bool text = !ASM_GNU_SYNTAX && is_blank(lexer->lookahead);
+
+    lexer->mark_end(lexer);
+    while (is_blank(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (is_digit(lexer->lookahead)) {
+        return LINE_MARK;
+    }
+    return text ? LINE_TEXT_MARK : 0;
+}
+
 static bool scan_hash(TSLexer *lexer, const bool *valid, bool recovering, const struct Gap *gap,
-    bool in_call, bool line_start)
+    bool closing, bool line_start)
 {
     const struct WordRole *directive = NULL;
+    TSSymbol mark = 0;
+    bool first = false;
 
     advance(lexer);
-    if (ASM_HASH_IMMEDIATES && valid[HASH] && !recovering) {
-        return hash_starts_immediate(lexer->lookahead)
-            ? finish_token(lexer, HASH)
-            : assembler_comment(lexer, valid, in_call, line_start);
+    first = !recovering
+        && (valid[LINE_MARK] || valid[PREPROC_DIRECTIVE])
+        && starts_line(lexer, gap, 1);
+    if (valid[LINE_MARK] && first && gap->line_blanks == 0) {
+        mark = line_mark(lexer);
+        if (mark != 0) {
+            lexer->result_symbol = mark;
+            return true;
+        }
     }
-    if (valid[PREPROC_DIRECTIVE] && !recovering && starts_line(lexer, gap, 1)) {
+    if (!ASM_GNU_SYNTAX) {
+        return false;
+    }
+    if (ASM_HASH_IMMEDIATES && valid[HASH] && !recovering) {
+        return hash_starts_immediate(lexer->lookahead) ? finish_token(lexer, HASH)
+                                                       : line_comment(lexer, valid, line_start);
+    }
+    if (valid[PREPROC_DIRECTIVE] && first) {
         directive = cpp_directive(lexer);
         if (directive != NULL) {
             return finish_token(lexer,
                 valid[directive->symbol] ? directive->symbol : PREPROC_DIRECTIVE);
         }
     }
-    return assembler_comment(lexer, valid, in_call, line_start);
+    if (ASM_HASH_COMMENTS || line_comment_starts(valid, recovering, line_start)) {
+        return line_comment(lexer, valid, line_start);
+    }
+    return closing && closes_before('#', valid) && close_construct(lexer, valid);
 }
 
 static const struct WordRole *statement_word(const struct WordEntry *entry)
@@ -2894,7 +3017,6 @@ static bool arm_word_fits(const bool *valid)
 static bool operand_word_fits(const bool *valid, const struct Scanner *scanner)
 {
     return valid[SUFFIX_RELOCATION_NAME]
-        || valid[WRAPPED_MNEMONIC]
         || register_fits(valid, scanner)
         || arm_register_fits(valid)
         || system_register_fits(valid)
@@ -3007,7 +3129,6 @@ enum WordFollow {
     FOLLOW_OPERAND,
     FOLLOW_SHIFT_AMOUNT,
     FOLLOW_REGISTER_INDEX,
-    FOLLOW_ARGUMENT_END,
 };
 
 struct OperandWord {
@@ -3092,11 +3213,6 @@ static bool operand_role(const bool *valid, const struct Scanner *scanner,
 {
     const struct WordRole *entry = NULL;
 
-    if (valid[WRAPPED_MNEMONIC]
-        && !word->called
-        && instruction_role(word->text, word->entry) != NULL) {
-        return take_role(role, WRAPPED_MNEMONIC, NULL, FOLLOW_ARGUMENT_END);
-    }
     if (valid[SUFFIX_RELOCATION_NAME] && is_suffix_relocation(word->entry, word->cases)) {
         return take_role(role, SUFFIX_RELOCATION_NAME, NULL, FOLLOW_NOTHING);
     }
@@ -3124,11 +3240,6 @@ static bool operand_role(const bool *valid, const struct Scanner *scanner,
     return false;
 }
 
-static bool argument_ends(TSLexer *lexer)
-{
-    return advance_blanks(lexer, NULL) && (lexer->lookahead == ',' || lexer->lookahead == ')');
-}
-
 static bool finish_operand_word(TSLexer *lexer, const struct OperandRole *role)
 {
     switch (role->follow) {
@@ -3149,11 +3260,6 @@ static bool finish_operand_word(TSLexer *lexer, const struct OperandRole *role)
             break;
         case FOLLOW_REGISTER_INDEX:
             return finish_register(lexer, role->entry);
-        case FOLLOW_ARGUMENT_END:
-            if (!argument_ends(lexer)) {
-                return false;
-            }
-            break;
         default:
             break;
     }
@@ -3304,7 +3410,7 @@ static bool scan_colon_label(TSLexer *lexer, const bool *valid, const struct Sca
     char next[STATEMENT_WORD_CAPACITY] = {0};
     bool upper = false;
 
-    if (!valid[symbol] || reserved_name(word, entry, scanner->x86_syntax)) {
+    if (!label_allowed(valid, symbol) || reserved_name(word, entry, scanner->x86_syntax)) {
         return false;
     }
     if (ASM_NAMED_STATEMENTS) {
@@ -3316,6 +3422,23 @@ static bool scan_colon_label(TSLexer *lexer, const bool *valid, const struct Sca
     }
     lexer->result_symbol = symbol;
     return true;
+}
+
+static inline bool takes_raw_argument(TSSymbol keyword)
+{
+    return keyword == SECTION_DIRECTIVE;
+}
+
+static bool scan_colon_word(TSLexer *lexer, const bool *valid, const struct Scanner *scanner,
+    TSSymbol label, const char *word, const struct WordEntry *entry)
+{
+    const struct WordRole *keyword = statement_word(entry);
+
+    if (keyword != NULL && takes_raw_argument(keyword->symbol) && valid[keyword->symbol]) {
+        lexer->result_symbol = keyword->symbol;
+        return true;
+    }
+    return scan_colon_label(lexer, valid, scanner, label, word, entry);
 }
 
 static bool names_macro(TSSymbol symbol, const char *word)
@@ -3369,7 +3492,7 @@ static bool scan_unlisted_word(TSLexer *lexer, const bool *valid, const struct S
     next_entry = read_statement_word(lexer, next, &upper);
     following = statement_word(next_entry);
     if (ASM_NAMED_STATEMENTS
-        && valid[symbol]
+        && label_allowed(valid, symbol)
         && instruction == NULL
         && !reserved_name(word, entry, scanner->x86_syntax)
         && !argument_follows(lexer, next)
@@ -3388,6 +3511,26 @@ static bool scan_unlisted_word(TSLexer *lexer, const bool *valid, const struct S
     return scan_named_word(lexer, valid, symbol, word, instruction);
 }
 
+static inline bool reads_alone_outside_block(TSSymbol keyword)
+{
+    return keyword == MACRO_CLOSE
+        || keyword == REPEAT_CLOSE
+        || keyword == CONDITIONAL_CLOSE
+        || keyword == END_DIRECTIVE
+        || is_clause(keyword);
+}
+
+static bool scan_misplaced_directive(TSLexer *lexer, const bool *valid, TSSymbol keyword)
+{
+    const TSSymbol form = keyword == ELSEIF ? EXPRESSIONS_DIRECTIVE : NONE_DIRECTIVE;
+
+    if (!valid[form] || !reads_alone_outside_block(keyword)) {
+        return false;
+    }
+    lexer->result_symbol = form;
+    return true;
+}
+
 static bool scan_keyword(TSLexer *lexer, const bool *valid, TSSymbol keyword)
 {
     if (valid[keyword]) {
@@ -3398,8 +3541,10 @@ static bool scan_keyword(TSLexer *lexer, const bool *valid, TSSymbol keyword)
         lexer->result_symbol = STRAY;
         return true;
     }
-    if ((ASM_GNU_SYNTAX || keyword == STRUC_CLOSE || keyword == ISTRUC_CLOSE)
-        && valid[GENERIC_DIRECTIVE]) {
+    if (ASM_GNU_SYNTAX) {
+        return scan_misplaced_directive(lexer, valid, keyword);
+    }
+    if ((keyword == STRUC_CLOSE || keyword == ISTRUC_CLOSE) && valid[GENERIC_DIRECTIVE]) {
         lexer->result_symbol = GENERIC_DIRECTIVE;
         return true;
     }
@@ -3554,7 +3699,7 @@ static bool scan_word_role(TSLexer *lexer, const bool *valid, const struct Scann
         return false;
     }
     if (!stray && lexer->lookahead == ':') {
-        return scan_colon_label(lexer, valid, scanner, symbol, word, entry);
+        return scan_colon_word(lexer, valid, scanner, symbol, word, entry);
     }
     if (valid[PREFIX_WORD]
         && is_prefix(entry, scanner->x86_syntax)
@@ -3601,10 +3746,18 @@ static bool scan_relocation_specifier(TSLexer *lexer)
     return finish_token(lexer, RELOCATION_SPECIFIER);
 }
 
+static inline bool glued_escape_fits(const bool *valid)
+{
+    return valid[GLUED_ARGUMENT]
+        || valid[GLUED_SEPARATOR]
+        || valid[GLUED_MARK]
+        || valid[GLUED_LITERAL];
+}
+
 static bool glue_fits(const TSLexer *lexer, const bool *valid)
 {
     if (lexer->lookahead == glue_escape()) {
-        return valid[GLUED_ARGUMENT] || valid[GLUED_SEPARATOR];
+        return glued_escape_fits(valid);
     }
     return valid[GLUED_TEXT] && continues_label(lexer->lookahead);
 }
@@ -3696,7 +3849,7 @@ static bool read_glued_escape(TSLexer *lexer, const bool *valid, TSSymbol *symbo
     advance(lexer);
     if (lexer->lookahead == '(') {
         advance(lexer);
-        *symbol = lexer->lookahead == ')' ? GLUED_SEPARATOR : GLUED_TEXT;
+        *symbol = lexer->lookahead == ')' ? GLUED_SEPARATOR : GLUED_LITERAL;
         while (lexer->lookahead != ')' && !at_line_end(lexer)) {
             advance(lexer);
         }
@@ -3706,21 +3859,16 @@ static bool read_glued_escape(TSLexer *lexer, const bool *valid, TSSymbol *symbo
         advance(lexer);
         return true;
     }
-    if (!valid[GLUED_ARGUMENT]) {
-        return false;
+    if (lexer->lookahead == '@' || lexer->lookahead == '+') {
+        *symbol = GLUED_MARK;
+        advance(lexer);
+        return valid[GLUED_MARK];
     }
     *symbol = GLUED_ARGUMENT;
-    if (lexer->lookahead == '@' || lexer->lookahead == '+') {
-        advance(lexer);
-        return true;
-    }
-    if (!argument_name_follows(lexer)) {
+    if (!valid[GLUED_ARGUMENT] || !argument_name_follows(lexer)) {
         return false;
     }
     while (is_word_char(lexer->lookahead)) {
-        advance(lexer);
-    }
-    if (lexer->lookahead == '\'') {
         advance(lexer);
     }
     return true;
@@ -3928,12 +4076,24 @@ enum BracedBody {
 
 static enum BracedBody braced_body(TSLexer *lexer, TSSymbol symbol, bool mark_open);
 
+static TSSymbol nasm_label_symbol(const char *word)
+{
+    const size_t start = word[0] == '%' ? 1U : 0U;
+    size_t dollars = 0;
+
+    while (word[start + dollars] == '$') {
+        dollars++;
+    }
+    return dollars <= 1 && word[start + dollars] == '.' ? LOCAL_LABEL_NAME : GLOBAL_LABEL_NAME;
+}
+
 static bool scan_operands(TSLexer *lexer, const bool *valid, const struct Scanner *scanner)
 {
     char word[STATEMENT_WORD_CAPACITY] = {0};
     const struct WordEntry *word_found = NULL;
     const struct WordRole *entry = NULL;
     const struct WordRole *instruction = NULL;
+    TSSymbol symbol = INTEL_OPERANDS;
     bool upper = false;
 
     lexer->mark_end(lexer);
@@ -3952,20 +4112,24 @@ static bool scan_operands(TSLexer *lexer, const bool *valid, const struct Scanne
     }
     word_found = read_statement_word(lexer, word, &upper);
     entry = statement_word(word_found);
+    instruction = instruction_role(word, word_found);
     if ((has_flag(entry, WORD_NAMES_ASSIGNMENT) || has_flag(entry, WORD_NAMES_LABEL))
         && valid[entry->symbol]) {
-        return finish_token(lexer, entry->symbol);
-    }
-    if (valid[PREFIX_WORD] && is_prefix(word_found, scanner->x86_syntax)) {
-        return finish_token(lexer, PREFIX_WORD);
-    }
-    instruction = instruction_role(word, word_found);
-    if (instruction != NULL
+        symbol = entry->symbol;
+    } else if (valid[PREFIX_WORD] && is_prefix(word_found, scanner->x86_syntax)) {
+        symbol = PREFIX_WORD;
+    } else if (instruction != NULL
         && lexer->lookahead != glue_escape()
         && (valid[instruction->symbol] || valid[INSTRUCTION_NAME])) {
-        lexer->mark_end(lexer);
-        return scan_instruction(lexer, valid, instruction);
+        symbol = valid[instruction->symbol] ? instruction->symbol : INSTRUCTION_NAME;
+    } else {
+        return true;
     }
+    lexer->mark_end(lexer);
+    if (advance_blanks(lexer, NULL) && lexer->lookahead == ':') {
+        return scan_colon_word(lexer, valid, scanner, nasm_label_symbol(word), word, word_found);
+    }
+    lexer->result_symbol = symbol;
     return true;
 }
 
@@ -4068,8 +4232,7 @@ static TSSymbol read_macro_token(TSLexer *lexer)
     return read_argument_tail(lexer) ? ARGUMENT_REFERENCE : REMAINDER;
 }
 
-static enum ScanDecision scan_macro_token(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner, uint32_t blanks)
+static enum ScanDecision scan_macro_token(TSLexer *lexer, const bool *valid, uint32_t blanks)
 {
     const int32_t next = lexer->lookahead;
     const bool marked = next == '+' || next == '-' || next == '*';
@@ -4077,9 +4240,8 @@ static enum ScanDecision scan_macro_token(TSLexer *lexer, const bool *valid,
     const TSSymbol symbol = read_macro_token(lexer);
 
     if (symbol == STRAY) {
-        return at_line_end(lexer) && closable(valid, scanner)
-            ? decided(close_construct(lexer, valid))
-            : SCAN_NOT_FOUND;
+        return at_line_end(lexer) && closable(valid) ? decided(close_construct(lexer, valid))
+                                                     : SCAN_NOT_FOUND;
     }
     if (symbol == REMAINDER && valid[REMAINDER]) {
         lexer->result_symbol = REMAINDER;
@@ -4092,11 +4254,10 @@ static enum ScanDecision scan_macro_token(TSLexer *lexer, const bool *valid,
         lexer->result_symbol = OPERAND_GAP;
         return SCAN_FOUND;
     }
-    return decided(!marked && closable(valid, scanner) && close_construct(lexer, valid));
+    return decided(!marked && closable(valid) && close_construct(lexer, valid));
 }
 
-static enum ScanDecision scan_percent_word(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner)
+static enum ScanDecision scan_percent_word(TSLexer *lexer, const bool *valid)
 {
     bool stray = false;
 
@@ -4104,7 +4265,7 @@ static enum ScanDecision scan_percent_word(TSLexer *lexer, const bool *valid,
         return decided(finish_token(lexer, REMAINDER));
     }
     if ((!valid[MACRO_EXPANSION] && !valid[PREPROC_FUNCTION]) || valid[INSTRUCTION_NAME]) {
-        return decided(closable(valid, scanner) && close_construct(lexer, valid));
+        return decided(closable(valid) && close_construct(lexer, valid));
     }
     while (word_continues(lexer, continues_label, &stray, NULL)) {
         advance(lexer);
@@ -4154,17 +4315,17 @@ static enum ScanDecision scan_percent(TSLexer *lexer, const bool *valid,
             return decided(finish_token(lexer, LIST_OPEN));
         }
         if (spaced) {
-            return decided(closable(valid, scanner) && close_construct(lexer, valid));
+            return decided(closable(valid) && close_construct(lexer, valid));
         }
     }
     if (!is_alpha(lexer->lookahead)) {
-        return scan_macro_token(lexer, valid, scanner, gap->blanks);
+        return scan_macro_token(lexer, valid, gap->blanks);
     }
     if (!joined) {
         line_start = starts_line(lexer, gap, 1);
     }
     if (!statement_keyword_fits(valid) || !line_start) {
-        return scan_percent_word(lexer, valid, scanner);
+        return scan_percent_word(lexer, valid);
     }
     while (word_continues(lexer, continues_label, &stray, NULL)) {
         take_word_char(lexer, word, &length);
@@ -4175,8 +4336,7 @@ static enum ScanDecision scan_percent(TSLexer *lexer, const bool *valid,
     return decided(scan_word_role(lexer, valid, scanner, GLOBAL_LABEL_NAME, word));
 }
 
-static enum ScanDecision scan_relocation_name(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner)
+static enum ScanDecision scan_relocation_name(TSLexer *lexer, const bool *valid)
 {
     char word[STATEMENT_WORD_CAPACITY] = {0};
     size_t length = 0;
@@ -4192,9 +4352,7 @@ static enum ScanDecision scan_relocation_name(TSLexer *lexer, const bool *valid,
     if (is_relocation_name(word_entry(word), cases)) {
         return decided(finish_token(lexer, RELOCATION_NAME));
     }
-    return decided(closable(valid, scanner)
-        && closes_before(first, valid)
-        && close_construct(lexer, valid));
+    return decided(closable(valid) && closes_before(first, valid) && close_construct(lexer, valid));
 }
 
 static const struct WordRole *decorator_entry(const struct WordEntry *entry, unsigned char cases)
@@ -4405,9 +4563,7 @@ static enum ScanDecision scan_braced(TSLexer *lexer, const bool *valid,
         lexer->result_symbol = blank ? gap : BRACE_OPEN;
         return SCAN_FOUND;
     }
-    return decided(closable(valid, scanner)
-        && closes_before('{', valid)
-        && close_construct(lexer, valid));
+    return decided(closable(valid) && closes_before('{', valid) && close_construct(lexer, valid));
 }
 
 static bool colon_fits(const bool *valid)
@@ -4443,22 +4599,9 @@ static enum ScanDecision scan_bracket_colon(TSLexer *lexer, const bool *valid)
 static enum ScanDecision scan_colon(TSLexer *lexer, const bool *valid, uint32_t blanks)
 {
     TSSymbol symbol = BRACKET_COLON;
-    bool plain = false;
 
     lexer->mark_end(lexer);
     advance(lexer);
-    if (valid[REFERENCE_COLON]) {
-        lexer->mark_end(lexer);
-        plain = first_valid(valid, PLAIN_COLONS, sizeof(PLAIN_COLONS) / sizeof(PLAIN_COLONS[0]),
-            &symbol);
-        if (!plain
-            || (advance_blanks(lexer, NULL)
-                && (lexer->lookahead == '(' || lexer->lookahead == ':'))) {
-            symbol = REFERENCE_COLON;
-        }
-        lexer->result_symbol = symbol;
-        return SCAN_FOUND;
-    }
     if (ASM_COLON_TYPE_MARK && valid[TYPE_MARK]) {
         return scan_type_colon(lexer, blanks);
     }
@@ -4468,8 +4611,8 @@ static enum ScanDecision scan_colon(TSLexer *lexer, const bool *valid, uint32_t 
     return scan_bracket_colon(lexer, valid);
 }
 
-static enum ScanDecision unread_word(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner, int32_t first, uint32_t blanks)
+static enum ScanDecision unread_word(TSLexer *lexer, const bool *valid, int32_t first,
+    uint32_t blanks)
 {
     TSSymbol symbol = BLANK;
 
@@ -4481,9 +4624,7 @@ static enum ScanDecision unread_word(TSLexer *lexer, const bool *valid,
         lexer->result_symbol = OPERAND_GAP;
         return SCAN_FOUND;
     }
-    return decided(closable(valid, scanner)
-        && closes_before(first, valid)
-        && close_construct(lexer, valid));
+    return decided(closable(valid) && closes_before(first, valid) && close_construct(lexer, valid));
 }
 
 static enum ScanDecision scan_word_label(TSLexer *lexer, const bool *valid,
@@ -4512,7 +4653,7 @@ static enum ScanDecision scan_word_token(TSLexer *lexer, const bool *valid,
 
     lexer->mark_end(lexer);
     if (!read_operand_word(lexer, &word)) {
-        return unread_word(lexer, valid, scanner, first, blanks);
+        return unread_word(lexer, valid, first, blanks);
     }
     if (label_fits(valid)) {
         return scan_word_label(lexer, valid, scanner,
@@ -4528,7 +4669,7 @@ static enum ScanDecision scan_word_token(TSLexer *lexer, const bool *valid,
             && finish_operand_word(lexer, &role));
     }
     if (!operand_role(valid, scanner, &word, &role)) {
-        return unread_word(lexer, valid, scanner, first, blanks);
+        return unread_word(lexer, valid, first, blanks);
     }
     lexer->mark_end(lexer);
     return decided(finish_operand_word(lexer, &role));
@@ -4551,17 +4692,15 @@ static enum ScanDecision scan_digit_label(TSLexer *lexer, const bool *valid, boo
     return SCAN_NOT_FOUND;
 }
 
-static bool unread_word_fits(int32_t first, const bool *valid, const struct Scanner *scanner,
-    uint32_t blanks)
+static bool unread_word_fits(int32_t first, const bool *valid, uint32_t blanks)
 {
     TSSymbol symbol = BLANK;
 
     return (blanks > 0 && (blank_fits(first, valid, &symbol) || valid[OPERAND_GAP]))
-        || (closable(valid, scanner) && closes_before(first, valid));
+        || (closable(valid) && closes_before(first, valid));
 }
 
-static enum ScanDecision scan_digit_word(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner, uint32_t blanks)
+static enum ScanDecision scan_digit_word(TSLexer *lexer, const bool *valid, uint32_t blanks)
 {
     char word[STATEMENT_WORD_CAPACITY] = {0};
     size_t length = 0;
@@ -4575,7 +4714,7 @@ static enum ScanDecision scan_digit_word(TSLexer *lexer, const bool *valid,
     bool covered = false;
 
     lexer->mark_end(lexer);
-    if (!unread_word_fits(first, valid, scanner, blanks)) {
+    if (!unread_word_fits(first, valid, blanks)) {
         number = number_tracking(&read, first, valid);
     }
     while (is_digit(lexer->lookahead)) {
@@ -4606,7 +4745,7 @@ static enum ScanDecision scan_digit_word(TSLexer *lexer, const bool *valid,
     if (number != NULL) {
         return decided(number_rest(lexer, number));
     }
-    return unread_word(lexer, valid, scanner, first, blanks);
+    return unread_word(lexer, valid, first, blanks);
 }
 
 static bool starts_group_item(TSLexer *lexer, const struct Scanner *scanner)
@@ -4633,53 +4772,12 @@ static bool bang_starts_operand(TSLexer *lexer)
     return cross_joins(lexer, NULL) && lexer->lookahead != '=';
 }
 
-static inline bool splits_run(int32_t codepoint)
-{
-    return codepoint == '[' || codepoint == '(' || continues_expression(codepoint);
-}
-
-static bool glued_operand_follows(TSLexer *lexer)
-{
-    const int32_t first = lexer->lookahead;
-
-    advance(lexer);
-    return cross_joins(lexer, NULL)
-        && !is_blank(lexer->lookahead)
-        && !at_line_end(lexer)
-        && !(first == '!' && lexer->lookahead == '=');
-}
-
-static enum ScanDecision scan_run_blank(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner)
-{
-    const int32_t first = lexer->lookahead;
-    const bool closes = closes_before(first, valid);
-
-    if (continues_expression(first) && !starts_item(first, scanner)) {
-        return SCAN_UNDECIDED;
-    }
-    lexer->mark_end(lexer);
-    if (!continues_expression(first) && !starts_group_item(lexer, scanner)) {
-        return decided(close_construct(lexer, valid));
-    }
-    if (continues_expression(first) && !glued_operand_follows(lexer)) {
-        return closes ? decided(close_construct(lexer, valid)) : SCAN_NOT_FOUND;
-    }
-    lexer->result_symbol = BLANK;
-    return SCAN_FOUND;
-}
-
 static inline __attribute__((always_inline)) enum ScanDecision scan_blank(TSLexer *lexer,
     const bool *valid, const struct Scanner *scanner, uint32_t blanks)
 {
     const int32_t first = lexer->lookahead;
     TSSymbol symbol = BLANK;
 
-    if (scanner->altmacro && first == '<' && valid[BLANK] && scrubs_blank(valid)) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = BLANK;
-        return SCAN_FOUND;
-    }
     if (blanks == 0
         || (!valid[BLANK] && !valid[JOINING_BLANK])
         || (first == ':' && (colon_fits(valid) || colon_joins(valid)))) {
@@ -4691,9 +4789,6 @@ static inline __attribute__((always_inline)) enum ScanDecision scan_blank(TSLexe
         && scanner->open_calls > 0
         && !valid[ERROR_SENTINEL]) {
         return scan_gap_parenthesis(lexer, valid, scanner, BLANK);
-    }
-    if (valid[BLANK] && call_statement_fits(valid, scanner->open_calls > 0) && splits_run(first)) {
-        return scan_run_blank(lexer, valid, scanner);
     }
     if (!blank_fits(first, valid, &symbol)) {
         return SCAN_UNDECIDED;
@@ -4788,12 +4883,13 @@ static enum ScanDecision scan_question_mark(TSLexer *lexer, const bool *valid,
         return SCAN_NOT_FOUND;
     }
     if (!continues_label(lexer->lookahead)) {
+        if (!valid[UNINITIALIZED] && scanner->closed_item) {
+            return decided(closable(valid) && close_construct(lexer, valid));
+        }
         return decided(finish_token(lexer,
             valid[UNINITIALIZED] ? UNINITIALIZED : CONDITIONAL_QUESTION));
     }
-    return decided(!valid[UNINITIALIZED]
-        && closable(valid, scanner)
-        && close_construct(lexer, valid));
+    return decided(!valid[UNINITIALIZED] && closable(valid) && close_construct(lexer, valid));
 }
 
 static bool skip_decorators(TSLexer *lexer)
@@ -4872,11 +4968,10 @@ static bool call_name_follows(TSLexer *lexer)
     return lexer->lookahead == '(';
 }
 
-static enum ScanDecision scan_operand_gap(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner, uint32_t blanks)
+static enum ScanDecision scan_operand_gap(TSLexer *lexer, const bool *valid, uint32_t blanks)
 {
     const int32_t first = lexer->lookahead;
-    const bool closes = closable(valid, scanner) && closes_before(first, valid);
+    const bool closes = closable(valid) && closes_before(first, valid);
 
     if (blanks > 0 && !valid[OPERAND_GAP] && valid[CALL_GAP] && is_alpha(first)) {
         lexer->mark_end(lexer);
@@ -4910,25 +5005,6 @@ static const struct MarkToken MARK_TOKENS[] = {
     {'^', LIST_CARET},
     {')', CALL_CLOSE},
 };
-
-static const struct MarkToken ARGUMENT_MARKS[] = {
-    {'"', QUOTED_ARGUMENT},
-    {'[', BRACKETED_ARGUMENT},
-};
-
-static bool argument_mark_fits(int32_t first, const bool *valid, TSSymbol *symbol)
-{
-    size_t index = 0;
-
-    while (index < sizeof(ARGUMENT_MARKS) / sizeof(ARGUMENT_MARKS[0])) {
-        if (first == ARGUMENT_MARKS[index].codepoint && valid[ARGUMENT_MARKS[index].symbol]) {
-            *symbol = ARGUMENT_MARKS[index].symbol;
-            return true;
-        }
-        index++;
-    }
-    return false;
-}
 
 static enum ScanDecision scan_mark(TSLexer *lexer, const bool *valid)
 {
@@ -5026,7 +5102,7 @@ static enum ScanDecision scan_expected_token(TSLexer *lexer, const bool *valid,
     if (scanner->altmacro && valid[ALTMACRO_STRING] && (first == '<' || first == '\'')) {
         return decided(scan_altmacro_string(lexer));
     }
-    if (first == ':' && (colon_fits(valid) || valid[REFERENCE_COLON])) {
+    if (first == ':' && colon_fits(valid)) {
         return scan_colon(lexer, valid, blanks);
     }
     if (first == '(') {
@@ -5079,61 +5155,12 @@ static enum ScanDecision scan_word_operand(TSLexer *lexer, const bool *valid,
     const struct Scanner *scanner, uint32_t blanks)
 {
     if (valid[RELOCATION_NAME]) {
-        return scan_relocation_name(lexer, valid, scanner);
+        return scan_relocation_name(lexer, valid);
     }
     if (operand_word_fits(valid, scanner) || valid[KEYWORD_WORD]) {
         return scan_word_token(lexer, valid, scanner, blanks);
     }
     return SCAN_UNDECIDED;
-}
-
-static inline bool brackets_group(const struct Scanner *scanner)
-{
-    return ASM_GNU_SYNTAX
-        && ASM_X86_OPERANDS
-        && !ASM_ARM_OPERANDS
-        && (scanner->x86_syntax & X86_INTEL) == 0;
-}
-
-static bool glued_continues(int32_t codepoint, const bool *valid, const struct Scanner *scanner)
-{
-    switch (codepoint) {
-        case '[':
-            return !brackets_group(scanner);
-        case '(':
-        case '{':
-        case '\\':
-        case '@':
-            return true;
-        case '#':
-            return valid[HASH];
-        default:
-            return value_continues(codepoint, valid, 0);
-    }
-}
-
-static inline bool glued_item_starts(int32_t first, const struct Scanner *scanner, TSSymbol symbol)
-{
-    if (first == '#') {
-        return separates_operand(first);
-    }
-    if (first == '[') {
-        return symbol == JOINING_BLANK && brackets_group(scanner);
-    }
-    return starts_item(first, scanner);
-}
-
-static bool glued_item_fits(int32_t first, const bool *valid, const struct Scanner *scanner,
-    TSSymbol *symbol)
-{
-    *symbol = valid[JOINING_BLANK] ? JOINING_BLANK : BLANK;
-    if (!ASM_GNU_SYNTAX
-        || scanner->closed_item
-        || !valid[*symbol]
-        || glued_continues(first, valid, scanner)) {
-        return false;
-    }
-    return glued_item_starts(first, scanner, *symbol);
 }
 
 static enum ScanDecision scan_operand_token(TSLexer *lexer, const bool *valid,
@@ -5142,18 +5169,7 @@ static enum ScanDecision scan_operand_token(TSLexer *lexer, const bool *valid,
     const int32_t first = lexer->lookahead;
     const uint32_t blanks = gap->blanks;
     enum ScanDecision decision = SCAN_UNDECIDED;
-    TSSymbol symbol = BLANK;
 
-    if (argument_mark_fits(first, valid, &symbol)) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = symbol;
-        return SCAN_FOUND;
-    }
-    if (blanks == 0 && glued_item_fits(first, valid, scanner, &symbol)) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = symbol;
-        return SCAN_FOUND;
-    }
     if (first == '%') {
         decision = scan_percent_operand(lexer, valid, scanner, gap);
     } else if (is_alpha(first) && !statement_role_fits(valid)) {
@@ -5163,7 +5179,7 @@ static enum ScanDecision scan_operand_token(TSLexer *lexer, const bool *valid,
         return decision;
     }
     if (is_digit(first) && (valid[SECTION_TYPE_WORD] || valid[DOLLAR_LABEL])) {
-        return scan_digit_word(lexer, valid, scanner, blanks);
+        return scan_digit_word(lexer, valid, blanks);
     }
     if (first == '{'
         && (valid[DECORATOR]
@@ -5177,7 +5193,7 @@ static enum ScanDecision scan_operand_token(TSLexer *lexer, const bool *valid,
     }
     decision = scan_blank(lexer, valid, scanner, blanks);
     if (decision == SCAN_UNDECIDED) {
-        decision = scan_operand_gap(lexer, valid, scanner, blanks);
+        decision = scan_operand_gap(lexer, valid, blanks);
     }
     if (decision != SCAN_UNDECIDED) {
         return decision;
@@ -5208,7 +5224,7 @@ static inline __attribute__((always_inline)) enum ScanDecision scan_open_content
     if (glued
         && ASM_WORD_JOINS
         && lexer->lookahead == '\\'
-        && (valid[GLUED_ARGUMENT] || valid[GLUED_SEPARATOR] || valid[GLUED_TEXT])) {
+        && (glued_escape_fits(valid) || valid[GLUED_TEXT])) {
         if (!skip_joins(lexer)) {
             return SCAN_NOT_FOUND;
         }
@@ -5226,11 +5242,38 @@ static __attribute__((cold, noinline)) enum ScanDecision scan_joined_content(TSL
     return scan_open_content(lexer, valid, closing, true);
 }
 
+static bool scan_opcode_extension(TSLexer *lexer)
+{
+    const int32_t mark = lexer->lookahead;
+
+    advance(lexer);
+    if (mark == '/' ? lexer->lookahead < '0' || lexer->lookahead > '7' : lexer->lookahead != 'r') {
+        return false;
+    }
+    advance(lexer);
+    lexer->mark_end(lexer);
+    while (is_blank(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != ',') {
+        return false;
+    }
+    lexer->result_symbol = OPCODE_EXTENSION;
+    return true;
+}
+
 static enum ScanDecision scan_line_token(TSLexer *lexer, const bool *valid,
     const struct Scanner *scanner, const struct Gap *gap)
 {
     TSSymbol raw = RAW_WORD;
 
+    if (valid[OPCODE_EXTENSION] && (lexer->lookahead == '/' || lexer->lookahead == '+')) {
+        return decided(scan_opcode_extension(lexer));
+    }
+
+    if (valid[LINE_FILE] && line_file_starts(lexer, gap)) {
+        return decided(scan_raw_text(lexer, LINE_FILE));
+    }
     if (valid[TRAILING_ARGUMENT]
         && raw_text_starts(lexer, TRAILING_ARGUMENT)
         && !value_continues(lexer->lookahead, valid, gap->blanks)) {
@@ -5245,14 +5288,14 @@ static enum ScanDecision scan_line_token(TSLexer *lexer, const bool *valid,
     return scan_operand_token(lexer, valid, scanner, gap);
 }
 
-static bool scan_stray_backslash(TSLexer *lexer, const bool *valid, const struct Scanner *scanner)
+static bool scan_stray_backslash(TSLexer *lexer, const bool *valid)
 {
     TSSymbol raw = TRAILING_ARGUMENT;
 
     if (valid[TRAILING_ARGUMENT] || raw_word_fits(valid, &raw)) {
         return scan_raw_text(lexer, raw);
     }
-    return closable(valid, scanner) && closes_before('\\', valid) && close_construct(lexer, valid);
+    return closable(valid) && closes_before('\\', valid) && close_construct(lexer, valid);
 }
 
 struct Pushback {
@@ -5317,39 +5360,13 @@ static inline bool starts_run_item(int32_t codepoint, const struct Scanner *scan
         || starts_item(codepoint, scanner);
 }
 
-static bool closes_across_line(const TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner)
+static bool scan_call_line(TSLexer *lexer)
 {
-    const int32_t next = lexer->lookahead;
-
-    return closable(valid, scanner)
-        && (lexer->eof(lexer)
-            || (!scanner_dispatches(next)
-                && closes_before(next, valid)
-                && !needs_second_character(next, valid)));
-}
-
-static __attribute__((cold, noinline)) bool scan_call_line(TSLexer *lexer, const bool *valid,
-    const struct Scanner *scanner)
-{
-    uint32_t blanks = 0;
-    bool item = false;
-
-    lexer->mark_end(lexer);
-    while (is_blank(lexer->lookahead) || lexer->lookahead == '\n') {
+    advance(lexer);
+    while (is_blank(lexer->lookahead)) {
         advance(lexer);
-        blanks++;
     }
-    item = valid[BLANK] && starts_run_item(lexer->lookahead, scanner);
-    if (!item && closes_across_line(lexer, valid, scanner)) {
-        return close_construct(lexer, valid);
-    }
-    lexer->mark_end(lexer);
-    if (item && scan_blank(lexer, valid, scanner, blanks) == SCAN_FOUND) {
-        return true;
-    }
-    lexer->result_symbol = CALL_NEWLINE;
-    return true;
+    return finish_token(lexer, CALL_NEWLINE);
 }
 
 static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scanner *scanner,
@@ -5362,7 +5379,15 @@ static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scann
     bool line_start = false;
 
     if (in_call && valid[CALL_NEWLINE] && lexer->lookahead == '\n') {
-        return scan_call_line(lexer, valid, scanner);
+        return scan_call_line(lexer);
+    }
+    if (recovering && scanner->open_calls > 0 && lexer->lookahead == '\n') {
+        return finish_token(lexer, UNCLOSED_CALL);
+    }
+    if (gap->blanks > 0 && separates_list(valid) && scrubber_keeps_blank(lexer->lookahead)) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = BLANK;
+        return true;
     }
     if (!recovering) {
         decision = scan_line_token(lexer, valid, scanner, gap);
@@ -5382,7 +5407,8 @@ static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scann
             break;
     }
     if (lexer->eof(lexer)) {
-        return scan_end_of_input(lexer, valid, recovering, scanner->closed_input, closes_input);
+        return !scanner->ended_input
+            && scan_end_of_input(lexer, valid, recovering, scanner->closed_input, closes_input);
     }
     if (recovering && starts_label(lexer->lookahead)) {
         return scan_stray_label(lexer, valid);
@@ -5393,19 +5419,22 @@ static bool scan_after_gap(TSLexer *lexer, const bool *valid, const struct Scann
     if (number_starts(&number, lexer->lookahead, valid)) {
         return scan_number(lexer, &number);
     }
-    if (!scanner_dispatches(lexer->lookahead)) {
+    if (!ASM_GNU_SYNTAX && lexer->lookahead == '#' && valid[LINE_MARK]) {
+        return scan_hash(lexer, valid, recovering, gap, closing, false);
+    }
+    if (!scanner_dispatches(lexer->lookahead) || (in_call && cpp_passes(lexer->lookahead))) {
         return false;
     }
     line_start = valid[COMMENT_LINE] && !recovering && starts_line(lexer, gap, 0);
     switch (lexer->lookahead) {
         case '/':
-            return scan_slash(lexer, valid, closing, line_start);
+            return scan_slash(lexer, valid, recovering, closing, line_start);
         case '#':
-            return scan_hash(lexer, valid, recovering, gap, in_call, line_start);
+            return scan_hash(lexer, valid, recovering, gap, closing, line_start);
         case '@':
-            return scan_at(lexer, valid, recovering, gap->glued, closing, in_call, line_start);
+            return scan_at(lexer, valid, recovering, gap->glued, closing, line_start);
         case ';':
-            return scan_semicolon(lexer, valid, recovering, closing, in_call, line_start);
+            return scan_semicolon(lexer, valid, recovering, closing, line_start);
         default:
             return false;
     }
@@ -5439,11 +5468,22 @@ static __attribute__((cold, noinline)) bool finish_pushback(const struct Pushbac
     return found;
 }
 
+static bool scan_ignored_text(TSLexer *lexer)
+{
+    if (lexer->eof(lexer)) {
+        return false;
+    }
+    while (!lexer->eof(lexer)) {
+        advance(lexer);
+    }
+    return finish_token(lexer, IGNORED_TEXT);
+}
+
 static bool scan(TSLexer *lexer, const bool *valid, const struct Scanner *scanner,
     bool *closes_input)
 {
     const bool recovering = valid[ERROR_SENTINEL];
-    const bool closing = closable(valid, scanner);
+    const bool closing = closable(valid);
     enum ScanDecision decision = SCAN_UNDECIDED;
     struct Gap gap = {0, 0, 0, !is_blank(lexer->lookahead), false, false};
     struct Pushback pushback;
@@ -5451,6 +5491,9 @@ static bool scan(TSLexer *lexer, const bool *valid, const struct Scanner *scanne
     TSLexer *source = lexer;
     bool found = false;
 
+    if (!recovering && valid[IGNORED_TEXT]) {
+        return scan_ignored_text(lexer);
+    }
     if (!recovering) {
         decision = scan_open_content(lexer, valid, closing, false);
     }
@@ -5459,7 +5502,7 @@ static bool scan(TSLexer *lexer, const bool *valid, const struct Scanner *scanne
     }
     if (!skip_gap(lexer, &gap)) {
         if (!ASM_GNU_SYNTAX) {
-            return !recovering && scan_stray_backslash(lexer, valid, scanner);
+            return !recovering && scan_stray_backslash(lexer, valid);
         }
         start_pushback(&pushback, lexer, gap.backslash_columns);
         pushed = &pushback;
@@ -5505,6 +5548,7 @@ unsigned ASM_EXPORT(_external_scanner_serialize)(void *payload, char *buffer)
     unsigned length = 1;
 
     if (!scanner->closed_input
+        && !scanner->ended_input
         && !scanner->closed_item
         && !scanner->comment_line
         && !scanner->altmacro
@@ -5513,6 +5557,7 @@ unsigned ASM_EXPORT(_external_scanner_serialize)(void *payload, char *buffer)
         return 0;
     }
     buffer[0] = (char)((scanner->closed_input ? CLOSED_INPUT_BIT : 0U)
+        | (scanner->ended_input ? ENDED_INPUT_BIT : 0U)
         | (scanner->closed_item ? CLOSED_ITEM_BIT : 0U)
         | (scanner->comment_line ? COMMENT_LINE_BIT : 0U) | (scanner->altmacro ? ALTMACRO_BIT : 0U)
         | ((unsigned)scanner->x86_syntax << X86_SYNTAX_SHIFT));
@@ -5533,6 +5578,7 @@ void ASM_EXPORT(_external_scanner_deserialize)(void *payload, const char *buffer
     unsigned index = 1;
 
     scanner->closed_input = (state & CLOSED_INPUT_BIT) != 0;
+    scanner->ended_input = (state & ENDED_INPUT_BIT) != 0;
     scanner->closed_item = (state & CLOSED_ITEM_BIT) != 0;
     scanner->comment_line = (state & COMMENT_LINE_BIT) != 0;
     scanner->altmacro = (state & ALTMACRO_BIT) != 0;
@@ -5544,6 +5590,14 @@ void ASM_EXPORT(_external_scanner_deserialize)(void *payload, const char *buffer
         scanner->open_calls |= (uint32_t)(unsigned char)buffer[index] << ((index - 1) * BYTE_BITS);
         index++;
     }
+}
+
+static bool closes_before_item(TSSymbol symbol)
+{
+    if (symbol < FIRST_CLOSING_TOKEN || symbol > LAST_CLOSING_TOKEN) {
+        return false;
+    }
+    return !ASM_GNU_SYNTAX && symbol == MISSING_EXPRESSION;
 }
 
 static void follow_calls(struct Scanner *scanner, TSSymbol symbol)
@@ -5589,7 +5643,6 @@ static bool scan_comment_newline(TSLexer *lexer, const bool *valid, const struct
 bool ASM_EXPORT(_external_scanner_scan)(void *payload, TSLexer *lexer, const bool *valid_symbols)
 {
     struct Scanner *scanner = payload;
-    const int32_t first = lexer->lookahead;
     bool closes_input = false;
     bool found = false;
 
@@ -5597,11 +5650,9 @@ bool ASM_EXPORT(_external_scanner_scan)(void *payload, TSLexer *lexer, const boo
         || scan_call_reset(lexer, valid_symbols, scanner)
         || scan(lexer, valid_symbols, scanner, &closes_input);
     scanner->closed_input = closes_input;
+    scanner->ended_input = found && lexer->result_symbol == IGNORED_TEXT;
     scanner->comment_line = found && lexer->result_symbol == COMMENT_LINE;
-    scanner->closed_item = found
-        && lexer->result_symbol >= FIRST_CLOSING_TOKEN
-        && lexer->result_symbol <= LAST_CLOSING_TOKEN
-        && glued_item_starts(first, scanner, JOINING_BLANK);
+    scanner->closed_item = found && closes_before_item(lexer->result_symbol);
     if (found) {
         follow_x86_syntax(scanner, lexer->result_symbol);
         follow_calls(scanner, lexer->result_symbol);

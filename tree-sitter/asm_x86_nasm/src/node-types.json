@@ -27,23 +27,11 @@
           "named": true
         },
         {
-          "type": "binary_expression",
-          "named": true
-        },
-        {
           "type": "concatenation",
           "named": true
         },
         {
-          "type": "conditional_expression",
-          "named": true
-        },
-        {
           "type": "context_local",
-          "named": true
-        },
-        {
-          "type": "decorated_operand",
           "named": true
         },
         {
@@ -75,10 +63,6 @@
           "named": true
         },
         {
-          "type": "macro_call",
-          "named": true
-        },
-        {
           "type": "macro_expansion",
           "named": true
         },
@@ -87,15 +71,11 @@
           "named": true
         },
         {
-          "type": "macro_reference",
+          "type": "operand_type",
           "named": true
         },
         {
-          "type": "memory_operand",
-          "named": true
-        },
-        {
-          "type": "parenthesized_expression",
+          "type": "prefix",
           "named": true
         },
         {
@@ -103,27 +83,15 @@
           "named": true
         },
         {
-          "type": "relocation",
-          "named": true
-        },
-        {
           "type": "section_start",
           "named": true
         },
         {
-          "type": "segment_override",
+          "type": "special_symbol",
           "named": true
         },
         {
           "type": "string",
-          "named": true
-        },
-        {
-          "type": "typed_operand",
-          "named": true
-        },
-        {
-          "type": "unary_expression",
           "named": true
         }
       ]
@@ -137,6 +105,86 @@
         "multiple": true,
         "required": false,
         "types": [
+          {
+            "type": "!",
+            "named": false
+          },
+          {
+            "type": "#",
+            "named": false
+          },
+          {
+            "type": "%",
+            "named": false
+          },
+          {
+            "type": "&",
+            "named": false
+          },
+          {
+            "type": "(",
+            "named": false
+          },
+          {
+            "type": ")",
+            "named": false
+          },
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "/",
+            "named": false
+          },
+          {
+            "type": ":",
+            "named": false
+          },
+          {
+            "type": "<",
+            "named": false
+          },
+          {
+            "type": "=",
+            "named": false
+          },
+          {
+            "type": ">",
+            "named": false
+          },
+          {
+            "type": "?",
+            "named": false
+          },
+          {
+            "type": "@",
+            "named": false
+          },
+          {
+            "type": "[",
+            "named": false
+          },
+          {
+            "type": "\\",
+            "named": false
+          },
+          {
+            "type": "]",
+            "named": false
+          },
+          {
+            "type": "^",
+            "named": false
+          },
           {
             "type": "argument",
             "named": true
@@ -159,10 +207,6 @@
           },
           {
             "type": "context_local",
-            "named": true
-          },
-          {
-            "type": "decorated_operand",
             "named": true
           },
           {
@@ -206,15 +250,19 @@
             "named": true
           },
           {
-            "type": "macro_reference",
-            "named": true
-          },
-          {
             "type": "memory_operand",
             "named": true
           },
           {
+            "type": "operand_type",
+            "named": true
+          },
+          {
             "type": "parenthesized_expression",
+            "named": true
+          },
+          {
+            "type": "prefix",
             "named": true
           },
           {
@@ -234,6 +282,10 @@
             "named": true
           },
           {
+            "type": "special_symbol",
+            "named": true
+          },
+          {
             "type": "string",
             "named": true
           },
@@ -248,9 +300,99 @@
           {
             "type": "uninitialized",
             "named": true
+          },
+          {
+            "type": "|",
+            "named": false
+          },
+          {
+            "type": "}",
+            "named": false
+          },
+          {
+            "type": "~",
+            "named": false
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "argument_list",
+          "named": true
+        },
+        {
+          "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "context_local",
+          "named": true
+        },
+        {
+          "type": "decorator",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "integer",
+          "named": true
+        },
+        {
+          "type": "local_identifier",
+          "named": true
+        },
+        {
+          "type": "location_counter",
+          "named": true
+        },
+        {
+          "type": "macro_argument",
+          "named": true
+        },
+        {
+          "type": "macro_expansion",
+          "named": true
+        },
+        {
+          "type": "macro_local",
+          "named": true
+        },
+        {
+          "type": "operand_type",
+          "named": true
+        },
+        {
+          "type": "prefix",
+          "named": true
+        },
+        {
+          "type": "register",
+          "named": true
+        },
+        {
+          "type": "section_start",
+          "named": true
+        },
+        {
+          "type": "special_symbol",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -749,6 +891,10 @@
         },
         {
           "type": "label_block",
+          "named": true
+        },
+        {
+          "type": "line_marker",
           "named": true
         },
         {
@@ -2256,6 +2402,10 @@
           "named": true
         },
         {
+          "type": "line_marker",
+          "named": true
+        },
+        {
           "type": "macro_call",
           "named": true
         },
@@ -2288,6 +2438,90 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "line_marker",
+    "named": true,
+    "fields": {
+      "argument": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "preproc_argument",
+            "named": true
+          }
+        ]
+      },
+      "directive": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "preproc_directive",
+            "named": true
+          }
+        ]
+      },
+      "file": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "preproc_argument",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      },
+      "flags": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "preproc_argument",
+            "named": true
+          }
+        ]
+      },
+      "increment": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "integer",
+            "named": true
+          }
+        ]
+      },
+      "line": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "integer",
+            "named": true
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          }
+        ]
+      }
     }
   },
   {
@@ -2422,150 +2656,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "macro_reference",
-    "named": true,
-    "fields": {
-      "count": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "concatenation",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "context_local",
-            "named": true
-          },
-          {
-            "type": "decorator",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "integer",
-            "named": true
-          },
-          {
-            "type": "local_identifier",
-            "named": true
-          },
-          {
-            "type": "location_counter",
-            "named": true
-          },
-          {
-            "type": "macro_argument",
-            "named": true
-          },
-          {
-            "type": "macro_call",
-            "named": true
-          },
-          {
-            "type": "macro_expansion",
-            "named": true
-          },
-          {
-            "type": "macro_local",
-            "named": true
-          },
-          {
-            "type": "memory_operand",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "register",
-            "named": true
-          },
-          {
-            "type": "relocation",
-            "named": true
-          },
-          {
-            "type": "section_start",
-            "named": true
-          },
-          {
-            "type": "segment_override",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "typed_operand",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          }
-        ]
-      },
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "concatenation",
-            "named": true
-          },
-          {
-            "type": "context_local",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "local_identifier",
-            "named": true
-          },
-          {
-            "type": "macro_argument",
-            "named": true
-          },
-          {
-            "type": "macro_expansion",
-            "named": true
-          },
-          {
-            "type": "macro_local",
-            "named": true
-          }
-        ]
-      },
-      "parameters": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "argument_list",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -3145,6 +3235,34 @@
         "multiple": false,
         "required": false,
         "types": [
+          {
+            "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "context_local",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "local_identifier",
+            "named": true
+          },
+          {
+            "type": "macro_argument",
+            "named": true
+          },
+          {
+            "type": "macro_expansion",
+            "named": true
+          },
+          {
+            "type": "macro_local",
+            "named": true
+          },
           {
             "type": "preproc_argument",
             "named": true
@@ -3799,6 +3917,10 @@
           "named": true
         },
         {
+          "type": "line_marker",
+          "named": true
+        },
+        {
           "type": "macro_call",
           "named": true
         },
@@ -4038,6 +4160,10 @@
         },
         {
           "type": "label",
+          "named": true
+        },
+        {
+          "type": "line_marker",
           "named": true
         },
         {
@@ -4603,6 +4729,10 @@
           "named": true
         },
         {
+          "type": "line_marker",
+          "named": true
+        },
+        {
           "type": "macro_call",
           "named": true
         },
@@ -4643,6 +4773,10 @@
   },
   {
     "type": "!=",
+    "named": false
+  },
+  {
+    "type": "#",
     "named": false
   },
   {
@@ -4798,7 +4932,15 @@
     "named": false
   },
   {
+    "type": "@",
+    "named": false
+  },
+  {
     "type": "[",
+    "named": false
+  },
+  {
+    "type": "\\",
     "named": false
   },
   {

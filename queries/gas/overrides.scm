@@ -2,6 +2,8 @@
 
 (block_comment) @comment.inclusive
 
+(ignored_text) @comment.inclusive
+
 (char) @string
 
 (preproc_line) @preproc.inclusive

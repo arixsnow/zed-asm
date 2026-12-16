@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { corpusExamples } from './build.ts';
 import { emptyDir, ROOT } from './lib/files.ts';
-import { run } from './lib/grammars.ts';
-import { manifest } from './lib/manifest.ts';
+import { run, runAsync, type RunResult } from './lib/grammars.ts';
+import { type Language, manifest } from './lib/manifest.ts';
 import { Report, usage } from './lib/report.ts';
 import { foreignFunctions, wasmArgs } from './lib/wasm.ts';
 
 const WASM = join(ROOT, '.build', 'wasm');
 const LOOKUPS = join(ROOT, '.build', 'words');
 const CALLS = join(ROOT, '.build', 'calls');
+const PARSERS = join(ROOT, '.build', 'parsers');
+const LINES = join(ROOT, '.build', 'lines');
+const RUNTIME = '/opt/tree-sitter/runtime';
 
 const SCANNER = 'tree-sitter/common/scanner.h';
 const LOOKUP_TEST = 'test/c/words.c';
 const CALL_TEST = 'test/c/calls.c';
+const LINE_TEST = 'test/c/lines.c';
 
 const WARNINGS = [
     '-std=c11',
@@ -41,7 +46,19 @@ const WARNINGS = [
     '-Werror',
 ];
 
-function main(args: string[]): number {
+function unfinishedLines(language: Language): string {
+    const prefixes = new Set<string>();
+    for (const [, input] of corpusExamples(language)) {
+        for (const line of input.split('\n')) {
+            for (let end = 0; end <= line.length; end++) {
+                prefixes.add(line.slice(0, end));
+            }
+        }
+    }
+    return `${[...prefixes].join('\n')}\n`;
+}
+
+async function main(args: string[]): Promise<number> {
     const invalid = usage('check-c.ts', args);
     if (invalid !== undefined) {
         return invalid;
@@ -50,6 +67,8 @@ function main(args: string[]): number {
     emptyDir(WASM);
     emptyDir(LOOKUPS);
     emptyDir(CALLS);
+    emptyDir(PARSERS);
+    emptyDir(LINES);
     const check = (label: string, command: string, commandArgs: string[], quiet = false) => {
         const { ok, output } = run(command, commandArgs);
         report.record(label, ok && !(quiet && output.trim() !== ''), output);
@@ -61,6 +80,7 @@ function main(args: string[]): number {
         SCANNER,
         LOOKUP_TEST,
         CALL_TEST,
+        LINE_TEST,
     ]);
     check('clang-tidy (dictionary lookups)', 'clang-tidy', [
         '--quiet',
@@ -91,7 +111,24 @@ function main(args: string[]): number {
         ]);
         report.record(`scanner.h ${label}`, !ok && output.includes(dialectError), output);
     }
-    for (const { grammar, dialect, syntax } of manifest.languages) {
+    const runtime = join(LINES, 'runtime.o');
+    const runtimeBuild = run('gcc', [
+        '-std=c11',
+        '-O2',
+        '-D_POSIX_C_SOURCE=200112L',
+        '-D_DEFAULT_SOURCE',
+        '-I',
+        join(RUNTIME, 'include'),
+        '-I',
+        join(RUNTIME, 'src'),
+        '-c',
+        '-o',
+        runtime,
+        join(RUNTIME, 'src', 'lib.c'),
+    ]);
+    const lineRuns: { grammar: string; result: Promise<RunResult> }[] = [];
+    for (const language of manifest.languages) {
+        const { grammar, dialect, syntax } = language;
         const source = join('tree-sitter', grammar, 'src', 'scanner.c');
         const include = ['-isystem', join('tree-sitter', grammar, 'src')];
         const lookups = join(LOOKUPS, grammar);
@@ -108,17 +145,43 @@ function main(args: string[]): number {
         ]);
         const lookupRun = lookupBuild.ok ? run(lookups, []) : lookupBuild;
         report.record(`dictionary lookups (${grammar})`, lookupRun.ok, lookupRun.output);
-        if (syntax === 'gas') {
-            const parser = join(CALLS, `${grammar}.o`);
-            const calls = join(CALLS, grammar);
-            const parserBuild = run('gcc', [
-                '-std=c11',
+        const parser = join(PARSERS, `${grammar}.o`);
+        const parserBuild = run('gcc', [
+            '-std=c11',
+            '-O2',
+            '-c',
+            '-o',
+            parser,
+            join('tree-sitter', grammar, 'src', 'parser.c'),
+        ]);
+        const lines = join(LINES, grammar);
+        const prefixes = join(LINES, `${grammar}.txt`);
+        writeFileSync(prefixes, unfinishedLines(language));
+        const lineBuild = !parserBuild.ok
+            ? parserBuild
+            : !runtimeBuild.ok
+            ? runtimeBuild
+            : run('gcc', [
+                ...WARNINGS,
+                '-Wno-unused-function',
                 '-O2',
-                '-c',
+                `-DASM_GRAMMAR_NAME=${grammar}`,
+                `-DASM_DIALECT_${dialect}`,
+                ...include,
+                '-isystem',
+                join(RUNTIME, 'include'),
                 '-o',
+                lines,
+                LINE_TEST,
                 parser,
-                join('tree-sitter', grammar, 'src', 'parser.c'),
+                runtime,
             ]);
+        lineRuns.push({
+            grammar,
+            result: lineBuild.ok ? runAsync(lines, [prefixes]) : Promise.resolve(lineBuild),
+        });
+        if (syntax === 'gas') {
+            const calls = join(CALLS, grammar);
             const callBuild = parserBuild.ok
                 ? run('gcc', [
                     ...WARNINGS,
@@ -183,9 +246,13 @@ function main(args: string[]): number {
                 : built.output,
         );
     }
+    for (const { grammar, result } of lineRuns) {
+        const { ok, output } = await result;
+        report.record(`no unfinished line takes the lines after it (${grammar})`, ok, output);
+    }
     return report.finish('all C checks passed', 'C check(s)');
 }
 
 if (import.meta.main) {
-    process.exitCode = main(process.argv.slice(2));
+    process.exitCode = await main(process.argv.slice(2));
 }

@@ -47,18 +47,43 @@ function operatorToken($, operator) {
     return operator === '%' ? alias($._remainder, '%') : operator;
 }
 
-function commaList($, item) {
-    return seq(item, repeat(seq(',', choice(item, $._missing_argument))));
+function commaList($, item, comma = ',') {
+    return seq(item, repeat(seq(comma, choice(item, $._missing_argument))));
+}
+
+function callComma($, comma = ',') {
+    return seq(comma, optional($._call_newline));
+}
+
+function labelRest($, lexical) {
+    return lexical.oneLabelPerLine
+        ? optional(choice($._newline, $._after_label))
+        : optional($._newline);
+}
+
+function labelLine($, label, lexical) {
+    return prec.right(seq(label, labelRest($, lexical)));
 }
 
 module.exports = (ctx) => ({
     rules: {
-        source_file: ($) => repeat(choice($._item, $.label_block)),
+        source_file: ($) =>
+            ctx.lexical.inputEnd
+                ? seq(repeat(choice($._item, $.label_block)), optional($._input_end))
+                : repeat(choice($._item, $.label_block)),
 
         label_block: ($) =>
-            prec.right(seq(field('label', alias($._global_label, $.label)), repeat($._item))),
+            prec.right(
+                seq(
+                    field('label', alias($._global_label, $.label)),
+                    labelRest($, ctx.lexical),
+                    repeat($._item),
+                ),
+            ),
 
         _newline: () => /\r?\n/,
+        _line_end: ($) => choice($._newline, $._separator_end, $._end),
+        _separator_end: ($) => prec.right(seq($._separator, optional($._newline))),
 
         comment_block: ($) => prec.right(repeat1($.comment_line)),
 
@@ -67,8 +92,7 @@ module.exports = (ctx) => ({
 
         escape_sequence: () => token.immediate(seq('\\', ctx.lexical.escape)),
 
-        _body_items: ($) =>
-            seq(choice($._newline, $._separator, $._end), repeat(choice($._item, $.label_block))),
+        _body_items: ($) => seq($._line_end, repeat(choice($._item, $.label_block))),
         body: ($) => $._body_items,
         unclosed_body: ($) => $._body_items,
         macro_definition: ($) => seq($._macro_header, field('body', $.body), $._macro_end),
@@ -106,17 +130,17 @@ module.exports = (ctx) => ({
         _call_concatenation: ($) => seq($.macro_call, $._glued_pieces),
         _glued_pieces: ($) => repeat1($._glued_piece),
 
-        preproc_params: ($) =>
-            seq(
-                alias($._preproc_params_open, '('),
-                optional($._preproc_parameter_list),
-                ')',
-            ),
+        preproc_params: ($) => seq($._preproc_params_start, ')'),
+        _unclosed_preproc_params: ($) => seq($._preproc_params_start, $._unclosed_parameters),
+        _preproc_params_start: ($) =>
+            seq(alias($._preproc_params_open, '('), optional($._preproc_parameter_list)),
 
         _macro_invocation: ($) =>
-            seq(
-                field('function', alias($._macro_name, $.identifier)),
-                optional(field('arguments', alias($._macro_arguments, $.argument_list))),
+            prec.left(
+                seq(
+                    field('function', alias($._macro_name, $.identifier)),
+                    optional(field('arguments', alias($._macro_arguments, $.argument_list))),
+                ),
             ),
 
         _call_statement: ($) =>
@@ -126,6 +150,7 @@ module.exports = (ctx) => ({
             ),
 
         keyword_argument: ($) => seq(field('name', $._keyword_name), '=', $._keyword_value),
+        _bare_keyword: ($) => seq(field('name', $._keyword_name), '='),
 
         macro_call: ($) =>
             seq(field('function', $._call_name), field('arguments', $.argument_list)),
@@ -139,11 +164,11 @@ module.exports = (ctx) => ({
         instruction: [($) => $._instruction_body],
         _instruction_body: [($) => seq(field('mnemonic', $._mnemonic), optional($._operands))],
         _item: [
-            ($) => alias($._local_label, $.label),
+            ($) => labelLine($, alias($._local_label, $.label), ctx.lexical),
             ($) => $.comment_block,
-            ($) => $._newline,
-            ($) => $._separator,
-            ($) => seq($._line_content, choice($._newline, $._separator, $._end)),
+            ($) => prec(-1, $._newline),
+            ($) => $._separator_end,
+            ($) => seq($._line_content, $._line_end),
             ($) =>
                 seq(
                     choice(
@@ -184,5 +209,7 @@ module.exports = (ctx) => ({
 });
 
 module.exports.commaList = commaList;
+module.exports.callComma = callComma;
+module.exports.labelLine = labelLine;
 module.exports.precedence = precedence;
 module.exports.operatorToken = operatorToken;

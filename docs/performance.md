@@ -10,16 +10,16 @@ the visible rows only.
 
 | Grammar         | Input    | Parse | Edit | brackets | highlights | indents | injections | outline | overrides | textobjects | States | parser.c (MB) |
 | --------------- | -------- | ----- | ---- | -------- | ---------- | ------- | ---------- | ------- | --------- | ----------- | ------ | ------------- |
-| `asm_auto`      | basics   | 57.6  | 2.1  | 21.7     | 33.1       | 27.2    | 21.4       | 25.1    | 22.3      | 24.2        | 6473   | 6.8           |
-| `asm_auto`      | fixtures | 87.2  | 1.3  | 37.8     | 50.7       | 44.2    | 35.8       | 40.5    | 37.5      | 39.3        | 6473   | 6.8           |
-| `asm_arm`       | basics   | 53.6  | 1.4  | 20.0     | 29.4       | 24.7    | 19.9       | 23.1    | 20.6      | 21.8        | 2823   | 2.9           |
-| `asm_arm`       | fixtures | 90.9  | 1.2  | 40.0     | 52.5       | 46.3    | 37.8       | 42.2    | 39.1      | 41.2        | 2823   | 2.9           |
-| `asm_arm_apple` | basics   | 53.6  | 2.4  | 20.5     | 30.6       | 25.0    | 19.9       | 23.1    | 21.0      | 22.4        | 2730   | 2.8           |
-| `asm_arm_apple` | fixtures | 83.3  | 1.2  | 36.8     | 49.0       | 43.5    | 34.7       | 39.5    | 35.7      | 38.6        | 2730   | 2.8           |
-| `asm_x86_gas`   | basics   | 59.6  | 2.1  | 22.3     | 33.9       | 27.8    | 22.1       | 25.9    | 22.7      | 24.4        | 4150   | 4.3           |
-| `asm_x86_gas`   | fixtures | 85.4  | 1.3  | 36.9     | 49.2       | 42.5    | 34.9       | 40.0    | 36.2      | 38.2        | 4150   | 4.3           |
-| `asm_x86_nasm`  | basics   | 62.5  | 4.3  | 22.7     | 31.4       | 28.1    | -          | 24.3    | 22.9      | 25.0        | 4543   | 5.9           |
-| `asm_x86_nasm`  | fixtures | 92.7  | 2.6  | 39.8     | 51.8       | 46.7    | -          | 42.1    | 38.2      | 42.3        | 4543   | 5.9           |
+| `asm_auto`      | basics   | 57.2  | 2.2  | 22.5     | 34.2       | 27.7    | 22.0       | 25.9    | 23.6      | 24.5        | 7309   | 8.2           |
+| `asm_auto`      | fixtures | 84.2  | 1.3  | 37.0     | 50.0       | 43.1    | 34.8       | 39.4    | 36.0      | 38.3        | 7309   | 8.2           |
+| `asm_arm`       | basics   | 51.0  | 1.5  | 19.5     | 28.8       | 24.3    | 19.1       | 22.3    | 19.9      | 21.6        | 3326   | 3.6           |
+| `asm_arm`       | fixtures | 87.4  | 1.2  | 38.2     | 51.4       | 44.5    | 35.9       | 40.3    | 37.2      | 39.3        | 3326   | 3.6           |
+| `asm_arm_apple` | basics   | 52.7  | 2.5  | 20.7     | 30.7       | 25.2    | 19.8       | 23.1    | 20.8      | 21.9        | 3154   | 3.4           |
+| `asm_arm_apple` | fixtures | 81.3  | 1.2  | 35.3     | 48.3       | 42.6    | 33.9       | 38.8    | 35.0      | 37.5        | 3154   | 3.4           |
+| `asm_x86_gas`   | basics   | 59.0  | 2.1  | 23.3     | 34.7       | 28.4    | 22.6       | 26.6    | 23.7      | 24.8        | 4751   | 5.2           |
+| `asm_x86_gas`   | fixtures | 83.6  | 1.3  | 36.9     | 49.3       | 42.8    | 35.4       | 40.6    | 36.9      | 38.5        | 4751   | 5.2           |
+| `asm_x86_nasm`  | basics   | 59.2  | 4.5  | 21.6     | 30.2       | 26.8    | -          | 22.7    | 22.2      | 23.8        | 4947   | 6.7           |
+| `asm_x86_nasm`  | fixtures | 91.6  | 2.7  | 39.3     | 51.7       | 46.4    | -          | 41.4    | 37.9      | 41.8        | 4947   | 6.7           |
 
 Edit is a one-character edit and its reparse. `check:budgets` holds the parse cost in CI
 ([checks.md](checks.md#budgets)).
@@ -34,18 +34,18 @@ milliseconds, in wasm and with the native library of the same revision.
 
 | Grammar         | Input    | Module (MB) | Compile | Parse (wasm) | Parse (native) | Ratio | Edit (wasm) | Edit (native) |
 | --------------- | -------- | ----------- | ------- | ------------ | -------------- | ----- | ----------- | ------------- |
-| `asm_auto`      | basics   | 1.45        | 20.4    | 91.1         | 58.0           | 1.57  | 0.03        | 0.02          |
-| `asm_auto`      | fixtures | 1.45        | 20.4    | 128.5        | 90.8           | 1.42  | 0.03        | 0.02          |
-| `asm_arm`       | basics   | 0.61        | 18.2    | 85.5         | 55.4           | 1.54  | 0.03        | 0.02          |
-| `asm_arm`       | fixtures | 0.61        | 18.2    | 135.8        | 97.4           | 1.39  | 0.03        | 0.02          |
-| `asm_arm_apple` | basics   | 0.58        | 18.3    | 83.0         | 55.0           | 1.51  | 0.03        | 0.02          |
-| `asm_arm_apple` | fixtures | 0.58        | 18.3    | 120.0        | 86.8           | 1.38  | 0.03        | 0.02          |
-| `asm_x86_gas`   | basics   | 0.83        | 18.8    | 95.1         | 61.0           | 1.56  | 0.03        | 0.02          |
-| `asm_x86_gas`   | fixtures | 0.83        | 18.8    | 124.8        | 88.2           | 1.41  | 0.03        | 0.02          |
-| `asm_x86_nasm`  | basics   | 0.85        | 16.5    | 94.8         | 64.5           | 1.47  | 0.03        | 0.02          |
-| `asm_x86_nasm`  | fixtures | 0.85        | 16.5    | 137.3        | 96.8           | 1.42  | 0.03        | 0.02          |
+| `asm_auto`      | basics   | 1.66        | 20.0    | 90.6         | 57.0           | 1.59  | 0.03        | 0.02          |
+| `asm_auto`      | fixtures | 1.66        | 20.0    | 120.5        | 85.2           | 1.41  | 0.02        | 0.02          |
+| `asm_arm`       | basics   | 0.67        | 18.2    | 79.2         | 50.0           | 1.58  | 0.02        | 0.02          |
+| `asm_arm`       | fixtures | 0.67        | 18.2    | 124.6        | 88.3           | 1.41  | 0.03        | 0.02          |
+| `asm_arm_apple` | basics   | 0.62        | 19.2    | 79.6         | 51.1           | 1.56  | 0.03        | 0.02          |
+| `asm_arm_apple` | fixtures | 0.62        | 19.2    | 121.7        | 91.7           | 1.33  | 0.03        | 0.03          |
+| `asm_x86_gas`   | basics   | 0.92        | 19.4    | 93.4         | 62.8           | 1.49  | 0.03        | 0.03          |
+| `asm_x86_gas`   | fixtures | 0.92        | 19.4    | 125.3        | 91.0           | 1.38  | 0.03        | 0.02          |
+| `asm_x86_nasm`  | basics   | 0.90        | 17.0    | 92.3         | 59.6           | 1.55  | 0.03        | 0.02          |
+| `asm_x86_nasm`  | fixtures | 0.90        | 17.0    | 130.2        | 93.6           | 1.39  | 0.03        | 0.02          |
 
-Wasm parses at 1.4 to 1.6 times the native time. A module's compile time follows its code. The
+Wasm parses at 1.3 to 1.6 times the native time. A module's compile time follows its code. The
 parse tables are data and cost nothing to compile, but every pointer stored in data costs code. A
 position-independent wasm module patches each pointer when it loads, in a function the linker
 writes (`__wasm_apply_data_relocs`). The word dictionaries therefore hold no pointer
@@ -62,18 +62,18 @@ the breadcrumbs' outline query and text objects run at the cursor. Injections ru
 parse changes, here one row. NASM has no injections query. Times are microseconds per call, the
 median with the slowest call in parentheses, each the fastest of seven runs.
 
-| Grammar         | Input    | highlights   | brackets    | indents     | overrides | outline   | textobjects | injections |
-| --------------- | -------- | ------------ | ----------- | ----------- | --------- | --------- | ----------- | ---------- |
-| `asm_auto`      | basics   | 64.3 (66.3)  | 35.6 (36.6) | 5.3 (6.1)   | 2.8 (3.7) | 3.2 (4.2) | 4.8 (8.9)   | 3.1 (3.7)  |
-| `asm_auto`      | fixtures | 74.9 (131.4) | 47.3 (89.2) | 11.4 (28.9) | 2.9 (3.5) | 3.4 (4.2) | 11.3 (26.2) | 3.4 (5.3)  |
-| `asm_arm`       | basics   | 81.5 (84.5)  | 48.4 (50.8) | 5.1 (6.9)   | 2.9 (3.2) | 3.3 (3.6) | 4.7 (7.8)   | 3.3 (4.9)  |
-| `asm_arm`       | fixtures | 76.3 (128.8) | 49.6 (90.0) | 13.8 (28.6) | 2.9 (4.3) | 3.3 (4.8) | 13.0 (25.8) | 3.7 (5.1)  |
-| `asm_arm_apple` | basics   | 76.5 (80.4)  | 43.7 (45.7) | 4.3 (7.6)   | 2.7 (3.8) | 3.1 (4.4) | 3.7 (6.3)   | 2.8 (4.2)  |
-| `asm_arm_apple` | fixtures | 65.6 (107.1) | 41.3 (71.2) | 11.5 (15.3) | 2.9 (5.9) | 3.4 (6.7) | 10.6 (17.4) | 3.6 (6.0)  |
-| `asm_x86_gas`   | basics   | 64.9 (67.0)  | 37.0 (38.1) | 5.3 (6.1)   | 2.9 (3.7) | 3.3 (4.2) | 4.8 (9.1)   | 3.1 (3.8)  |
-| `asm_x86_gas`   | fixtures | 78.0 (107.7) | 51.4 (69.7) | 9.8 (17.9)  | 2.9 (6.0) | 3.4 (6.8) | 8.5 (18.5)  | 3.4 (7.1)  |
-| `asm_x86_nasm`  | basics   | 46.2 (48.6)  | 29.3 (31.5) | 4.1 (4.6)   | 2.7 (3.4) | 3.1 (3.9) | 3.8 (5.7)   | -          |
-| `asm_x86_nasm`  | fixtures | 67.8 (111.2) | 43.8 (75.4) | 16.0 (36.3) | 3.2 (5.2) | 3.6 (6.6) | 14.8 (33.7) | -          |
+| Grammar         | Input    | highlights   | brackets    | indents     | overrides | outline    | textobjects | injections |
+| --------------- | -------- | ------------ | ----------- | ----------- | --------- | ---------- | ----------- | ---------- |
+| `asm_auto`      | basics   | 63.3 (77.8)  | 35.5 (36.5) | 5.3 (6.0)   | 2.7 (3.6) | 3.2 (4.2)  | 4.8 (9.7)   | 3.1 (3.7)  |
+| `asm_auto`      | fixtures | 72.1 (124.0) | 44.5 (81.7) | 11.4 (28.5) | 2.9 (3.5) | 3.4 (4.1)  | 11.5 (26.0) | 3.3 (5.1)  |
+| `asm_arm`       | basics   | 79.6 (84.6)  | 45.6 (49.0) | 5.1 (6.7)   | 2.9 (3.2) | 3.3 (3.6)  | 4.7 (7.7)   | 3.2 (4.6)  |
+| `asm_arm`       | fixtures | 73.7 (123.1) | 46.5 (80.9) | 13.8 (28.5) | 2.9 (4.0) | 3.3 (4.8)  | 13.0 (25.9) | 3.6 (4.9)  |
+| `asm_arm_apple` | basics   | 74.9 (78.6)  | 42.5 (44.5) | 3.9 (4.8)   | 2.6 (3.8) | 3.1 (4.5)  | 3.7 (6.3)   | 2.8 (4.2)  |
+| `asm_arm_apple` | fixtures | 64.6 (108.0) | 39.5 (66.5) | 11.4 (15.2) | 2.9 (5.9) | 3.5 (11.8) | 10.5 (17.3) | 3.6 (6.0)  |
+| `asm_x86_gas`   | basics   | 64.4 (65.5)  | 36.4 (42.6) | 5.3 (6.0)   | 2.9 (3.6) | 3.3 (4.3)  | 4.8 (9.1)   | 3.1 (3.8)  |
+| `asm_x86_gas`   | fixtures | 78.1 (109.9) | 51.5 (69.0) | 9.7 (17.7)  | 2.9 (6.0) | 3.4 (6.8)  | 8.6 (18.7)  | 3.5 (7.1)  |
+| `asm_x86_nasm`  | basics   | 43.8 (45.9)  | 27.1 (41.7) | 4.2 (4.6)   | 2.8 (3.6) | 3.1 (4.0)  | 3.8 (5.7)   | -          |
+| `asm_x86_nasm`  | fixtures | 65.2 (107.0) | 42.3 (73.3) | 16.0 (36.3) | 3.2 (5.3) | 3.7 (6.6)  | 14.8 (33.7) | -          |
 
 Each of these calls costs the same at any file length. A comment block is one node
 ([grammar.md](grammar.md#comments)), so the comment text object matches one node at the cursor, as
@@ -87,16 +87,16 @@ seven runs.
 
 | Grammar         | Input    | `outline/file` | `textobjects/file` | `injections/file` |
 | --------------- | -------- | -------------- | ------------------ | ----------------- |
-| `asm_auto`      | basics   | 23.6           | 21.9               | 20.0              |
-| `asm_auto`      | fixtures | 39.5           | 37.8               | 34.3              |
-| `asm_arm`       | basics   | 21.5           | 20.0               | 18.3              |
-| `asm_arm`       | fixtures | 40.8           | 39.2               | 35.6              |
-| `asm_arm_apple` | basics   | 21.2           | 20.0               | 18.4              |
-| `asm_arm_apple` | fixtures | 37.8           | 36.6               | 32.7              |
-| `asm_x86_gas`   | basics   | 24.8           | 22.6               | 20.7              |
-| `asm_x86_gas`   | fixtures | 38.8           | 36.8               | 33.4              |
-| `asm_x86_nasm`  | basics   | 23.1           | 23.3               | -                 |
-| `asm_x86_nasm`  | fixtures | 40.6           | 40.6               | -                 |
+| `asm_auto`      | basics   | 23.9           | 22.1               | 20.6              |
+| `asm_auto`      | fixtures | 37.9           | 36.3               | 32.9              |
+| `asm_arm`       | basics   | 20.7           | 19.1               | 17.5              |
+| `asm_arm`       | fixtures | 38.4           | 37.1               | 33.6              |
+| `asm_arm_apple` | basics   | 21.3           | 19.8               | 17.9              |
+| `asm_arm_apple` | fixtures | 36.7           | 35.6               | 31.6              |
+| `asm_x86_gas`   | basics   | 24.3           | 22.3               | 20.7              |
+| `asm_x86_gas`   | fixtures | 38.9           | 36.7               | 33.2              |
+| `asm_x86_nasm`  | basics   | 21.0           | 21.3               | -                 |
+| `asm_x86_nasm`  | fixtures | 39.9           | 39.6               | -                 |
 
 A call over the whole file visits every node of the tree, so its cost follows the number of nodes.
 The fixtures hold more operands per line than the basics, and cost more per KB.
@@ -127,10 +127,28 @@ These rules keep the parse and edit cost down:
   node only if its first token was read in the same parse state as before. A node that starts with
   its statement meets that, and one that starts with a newline does not, because that newline was
   read in the middle of the statement before it.
+- A label and a separator (`;`, `%%`) take the newline after them into their node too (`labelLine`,
+  `_separator_end`). The parser stands at a statement start in the middle of a line after them, so a
+  line-start token such as `#define` or a full-line comment would still fit there. When an edit
+  joins that next line to them, tree-sitter must read the token again, because its column changed.
+  `ts_subtree_edit` compares the columns relative to the node it edits, and in a node that starts
+  with the deleted newline both are 0. It then reuses the old token, which left `a:` joined with
+  `#define X 1` as a `preproc_define`. `test/grammar/incremental.test.ts` joins such line ends with
+  each kind of line start.
 - The end of the file is a terminator token, not an optional last line without one. Every statement
   then has one context, and a label cannot follow a statement (`nop main:`).
 - Rules that only name a choice (`_line_content`, `_statement`, `_mnemonic`, `_operand`, `_value`,
   `_symbol`) are inlined. `_mnemonic` alone saves a node per instruction.
+- The wrappers of registers, names and numbers (`_intel_operand`, `_register_operand`,
+  `_register_name`, `_list_element`, `_label_operand`, `_immediate_value`, `_float_value`,
+  `_memory_element`) are inlined too. tree-sitter drops a hidden node with one child only where the
+  parse state after the child can do nothing else. After a register, a name or a number that state
+  can also read a glued macro piece, a call or an operator, so the node stays. With the newline rule
+  above, this cut the parse cost by 1.4 to 7.7 percent and added 5 to 10 percent more states.
+- `_definition_name` stays a rule. Inlined, it let an edit in a broken `.macro` header leave a tree
+  that differs from a fresh parse in 45 of 2,400,000 random edits, against 12 with the rule.
+  `_x86_register` stays a rule, because inlining it adds 6 percent more states to `asm_x86_gas` and
+  removes 0.8 percent of the nodes of its fixtures.
 - A block's header is a rule of its own. tree-sitter turns every `optional` and `choice` in a rule
   into separate productions, and a body after an inline header is copied for each header shape.
 - Every kind of block has its own closer, so `.endif` cannot close a macro. Headers end like any
@@ -183,8 +201,8 @@ The scanner rules:
 ## Limits
 
 - Error recovery is slower than parsing valid code, 0.4 to 2 MB/s on garbage against about 10 MB/s,
-  and stays linear. It is slowest in NASM, whose identifiers may start with `?` or `$` and contain
-  `#`, `@`, `~` and `$`, so recovery finds plausible statement starts inside garbage.
+  and stays linear. Random punctuation and binary bytes cost 5,000 to 6,000 instructions a byte in
+  x86 (GAS) and x86 (NASM).
 
 The indents query is linear. Each `body` is one node that a pattern matches alone, and tree-sitter
 keeps no candidate open while it walks the lines inside a block.

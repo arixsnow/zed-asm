@@ -161,10 +161,8 @@ m $1, $x
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (immediate
-        value: (integer))
-      argument: (immediate
-        value: (identifier))))
+      argument: (identifier)
+      argument: (identifier)))
   (directive
     name: (directive_name)
     argument: (identifier)

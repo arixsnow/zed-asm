@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: MIT
 
-import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { languageArgs, run } from './grammars.ts';
+import { ROOT } from './files.ts';
+import { languageArgs, run, runAsync } from './grammars.ts';
 
 const CACHE_MODEL = ['--I1=32768,8,64', '--D1=32768,8,64', '--LL=16777216,16,64'];
 const LL_HIT_CYCLES = 5;
 const RAM_CYCLES = 35;
+const COUNT_TIMEOUT_MILLISECONDS = 180_000;
 
-export function cyclesFromCallgrind(text: string): number {
+function callgrindTotals(text: string): (...names: string[]) => number {
     const events = /^events: (.+)$/m.exec(text)?.[1].split(' ');
     const totals = /^summary: (.+)$/m.exec(text)?.[1].split(' ').map(Number);
     if (events === undefined || totals === undefined) {
         throw new Error('the callgrind output has no events or summary line');
     }
-    const total = (...names: string[]) =>
+    return (...names) =>
         names.reduce((sum, name) => {
             const index = events.indexOf(name);
             if (index === -1) {
@@ -22,6 +26,14 @@ export function cyclesFromCallgrind(text: string): number {
             }
             return sum + (totals[index] ?? 0);
         }, 0);
+}
+
+export function instructionsFromCallgrind(text: string): number {
+    return callgrindTotals(text)('Ir');
+}
+
+export function cyclesFromCallgrind(text: string): number {
+    const total = callgrindTotals(text);
     const accesses = total('Ir', 'Dr', 'Dw');
     const l1Misses = total('I1mr', 'D1mr', 'D1mw');
     const llMisses = total('ILmr', 'DLmr', 'DLmw');
@@ -54,6 +66,78 @@ export function estimatedCycles(grammar: string, library: string, file: string):
     return cycles;
 }
 
+async function countInstructions(
+    grammar: string,
+    toggle: string,
+    command: string[],
+    perCall: boolean,
+): Promise<number[]> {
+    const directory = join(ROOT, '.build', 'counts', randomUUID());
+    const out = join(directory, 'out');
+    mkdirSync(directory, { recursive: true });
+    try {
+        const { status, output } = await runAsync('valgrind', [
+            '--tool=callgrind',
+            `--toggle-collect=${toggle}`,
+            ...(perCall ? [`--dump-after=${toggle}`] : []),
+            `--callgrind-out-file=${out}`,
+            'tree-sitter',
+            ...command,
+        ], { env: { LD_BIND_NOW: '1' }, timeoutMilliseconds: COUNT_TIMEOUT_MILLISECONDS });
+        if (status !== 0 && status !== 1) {
+            throw new Error(`${grammar}: callgrind on ${command.join(' ')} failed:\n${output}`);
+        }
+        const parts = perCall
+            ? readdirSync(directory)
+                .filter((name) => /^out\.\d+$/.test(name))
+                .sort((left, right) => Number(left.slice(4)) - Number(right.slice(4)))
+            : ['out'];
+        return parts.map((name) =>
+            instructionsFromCallgrind(readFileSync(join(directory, name), 'utf8'))
+        );
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+export async function parseInstructions(
+    grammar: string,
+    files: string[],
+    edits: string[] = [],
+): Promise<number[]> {
+    const counts = await countInstructions(grammar, 'ts_parser_parse', [
+        'parse',
+        '--quiet',
+        ...languageArgs(grammar),
+        ...files,
+        ...(edits.length === 0 ? [] : ['--edits', ...edits]),
+    ], true);
+    if (counts.length !== files.length + edits.length || counts.includes(0)) {
+        throw new Error(
+            `${grammar}: ${counts.length} counts for ${files.length} files and ${edits.length} edits`,
+        );
+    }
+    return counts;
+}
+
+export async function queryInstructions(
+    grammar: string,
+    query: string,
+    file: string,
+): Promise<number> {
+    const [count] = await countInstructions(grammar, 'ts_query_cursor_next_*', [
+        'query',
+        '--quiet',
+        ...languageArgs(grammar),
+        query,
+        file,
+    ], false);
+    if (count === 0) {
+        throw new Error(`${grammar}: callgrind collected nothing for ${query} on ${file}`);
+    }
+    return count;
+}
+
 export interface ParseTiming {
     parse: number;
     edit: number | undefined;
@@ -62,7 +146,6 @@ export interface ParseTiming {
 export interface TimingOptions {
     runs: number;
     edits?: string[];
-    timeoutMicroseconds?: number;
 }
 
 export function median(values: number[]): number {
@@ -93,9 +176,6 @@ export function readQueryTime(output: string): number | undefined {
 export function parseTiming(grammar: string, file: string, options: TimingOptions): ParseTiming {
     const parses: number[] = [];
     const edits: number[] = [];
-    const timeout = options.timeoutMicroseconds === undefined
-        ? []
-        : ['--timeout', String(options.timeoutMicroseconds)];
     const editArgs = options.edits === undefined ? [] : ['--edits', ...options.edits];
     for (let index = 0; index < options.runs; index++) {
         const { output } = run('tree-sitter', [
@@ -103,7 +183,6 @@ export function parseTiming(grammar: string, file: string, options: TimingOption
             ...languageArgs(grammar),
             '--quiet',
             '--time',
-            ...timeout,
             file,
             ...editArgs,
         ]);

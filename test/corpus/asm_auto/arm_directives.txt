@@ -1,0 +1,72 @@
+================================================================================
+After an AArch64 .pool or .ltorg the line goes on with a statement
+================================================================================
+
+.pool nop
+.ltorg
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name))
+  (instruction
+    mnemonic: (mnemonic))
+  (directive
+    name: (directive_name)))
+
+================================================================================
+ARM registers, register lists and immediates in CFI, unwind and SEH directives
+================================================================================
+
+.cfi_offset x29, -16
+.save {r4, lr}
+.pad #16
+.seh_save_regp x19, 16
+.syntax unified
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (register)
+    argument: (unary_expression
+      argument: (integer)))
+  (directive
+    name: (directive_name)
+    argument: (register_list
+      element: (register)
+      element: (register)))
+  (directive
+    name: (directive_name)
+    argument: (immediate
+      value: (integer)))
+  (directive
+    name: (directive_name)
+    argument: (register)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)))
+
+================================================================================
+CFI escape items, with a blank before the parenthesis
+================================================================================
+
+.cfi_escape 0x0f, data2 (1), uleb128(2)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (integer)))
+    argument: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (integer)))))

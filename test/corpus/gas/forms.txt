@@ -1,0 +1,216 @@
+================================================================================
+Expressions, with empty items only where the directive allows them
+================================================================================
+
+.byte 1, 2
+.byte
+.p2align 4,,15
+.balign 8,
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (integer))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (integer)))
+
+================================================================================
+Names, one name, and a name and expressions
+================================================================================
+
+.globl a, b
+.cfi_label here
+.set x, 1
+.comm buf, 64, 8
+.purgem m
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (integer)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)))
+
+================================================================================
+Strings, one string, an optional string, and a string before expressions
+================================================================================
+
+.ascii "a" "b", "c"
+.include "f.s"
+.error
+.error "e"
+.incbin "f", 0, 4
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (string)
+    argument: (string)
+    argument: (string))
+  (directive
+    name: (directive_name)
+    argument: (string))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (string))
+  (directive
+    name: (directive_name)
+    argument: (string)
+    argument: (integer)
+    argument: (integer)))
+
+================================================================================
+Text runs to the statement end and keeps its pieces' kinds
+================================================================================
+
+.extern a, b c
+.arch armv8-a+crc
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (text
+      (identifier)
+      (identifier)
+      (identifier)))
+  (directive
+    name: (directive_name)
+    argument: (text
+      (identifier)
+      (identifier)
+      (identifier))))
+
+================================================================================
+A word, floats, a float fill and a relocation
+================================================================================
+
+.cfi_startproc simple
+.cfi_startproc
+.double 1.5, 2
+.dcb.d 2, 1.5
+.reloc 8, BFD_RELOC_NONE, x
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (float))
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (identifier)
+    argument: (identifier)))
+
+================================================================================
+Block words outside their block read alone, and inside a repeat body as text
+================================================================================
+
+.endm
+.endr
+.rept 2
+.endif
+.endr
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name))
+  (repeat_block
+    count: (integer)
+    body: (body
+      (directive
+        name: (directive_name)))))
+
+================================================================================
+A text comparison takes text to the comma and text to the statement end, either empty
+================================================================================
+
+.ifc a b, c d
+.endif
+.ifc ,
+.endif
+.ifnb x y
+.endif
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (conditional
+    left: (text
+      (identifier)
+      (identifier))
+    right: (text
+      (identifier)
+      (identifier))
+    body: (body))
+  (conditional
+    body: (body))
+  (conditional
+    condition: (text
+      (identifier)
+      (identifier))
+    body: (body)))
+
+================================================================================
+.end ends the input and the rest of the file is ignored
+================================================================================
+
+nop
+.end
+this is not read: (
+.long
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (instruction
+    mnemonic: (mnemonic))
+  (directive
+    name: (directive_name))
+  (ignored_text))

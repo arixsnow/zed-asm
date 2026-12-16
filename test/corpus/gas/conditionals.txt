@@ -56,12 +56,14 @@ Every kind of condition, in any case
   (conditional
     body: (body))
   (conditional
-    condition: (identifier)
-    condition: (identifier)
+    left: (text
+      (identifier))
+    right: (text
+      (identifier))
     body: (body))
   (conditional
-    condition: (string)
-    condition: (string)
+    left: (string)
+    right: (string)
     body: (body))
   (conditional
     condition: (identifier)
@@ -114,7 +116,8 @@ A conditional on a macro argument inside a macro
       name: (identifier))
     body: (body
       (conditional
-        condition: (macro_argument)
+        condition: (text
+          (macro_argument))
         body: (body
           (instruction
             mnemonic: (mnemonic)))))))

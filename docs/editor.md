@@ -197,7 +197,6 @@ Apple silicon.
 | C preprocessor directive                                         | `@keyword.preproc @preproc`                                   |
 | Symbol type                                                      | `@type.builtin`                                               |
 | Relocation specifier (`@PLT`, `:lo12:`, `(GOT)`)                 | `@attribute`                                                  |
-| SystemTap probe `@` (`4@%eax`)                                   | `@punctuation.special`                                        |
 | Shift operator                                                   | `@keyword.operator`                                           |
 | x86 prefix and pseudo-prefix (`lock`, `{vex}`)                   | `@keyword`                                                    |
 | Intel size and type words (`dword ptr`, `near`)                  | `@keyword`                                                    |

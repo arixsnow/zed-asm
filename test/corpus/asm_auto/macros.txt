@@ -40,8 +40,8 @@ m a, b c
     function: (identifier)
     arguments: (argument_list
       argument: (integer)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -65,15 +65,14 @@ m a {b}
     function: (identifier)
     arguments: (argument_list
       argument: (integer)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -83,8 +82,8 @@ m a {b}
     function: (identifier)
     arguments: (argument_list
       argument: (identifier)
-      argument: (register_list
-        element: (identifier)))))
+      argument: (argument
+        (identifier)))))
 
 ================================================================================
 Text glued to a macro argument continues it, and a glued # starts x86's comment
@@ -107,8 +106,7 @@ m x0#1
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -133,21 +131,22 @@ m x0#1
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (parenthesized_expression
+        (argument_list
           (identifier))
         (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (indexed_register
-        register: (identifier)
-        index: (integer))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (decorated_operand
-        operand: (register)
-        decorator: (decorator))))
+      argument: (argument
+        (register)
+        (decorator))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -180,13 +179,13 @@ m a="x"b="y"
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (unary_expression
-        argument: (integer))))
+      argument: (argument
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
       argument: (string)
-      argument: (parenthesized_expression
+      argument: (argument_list
         (integer))))
   (macro_call
     function: (identifier)
@@ -218,7 +217,7 @@ m a="x"b="y"
     body: (body)))
 
 ================================================================================
-A memory operand in a macro argument may join blank-separated elements, and a register before a colon is a segment
+Brackets group blank-separated text in a macro argument, and a register and colon stay in it
 ================================================================================
 
 m [a b]
@@ -232,29 +231,28 @@ m %fs:8
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (argument
-          (identifier)
-          (identifier)))))
+      argument: (argument_list
+        (identifier)
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (register)
-        operand: (immediate
-          value: (integer)))))
+      argument: (argument_list
+        (register))))
+  (line_comment)
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (indexed_register
-        register: (identifier)
-        index: (integer))))
+      argument: (argument
+        (identifier)
+        (argument_list
+          (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        segment: (register)
-        displacement: (integer)))))
+      argument: (argument
+        (register)
+        (integer)))))
 
 ================================================================================
 Blank-separated .irp values
@@ -404,23 +402,56 @@ m a-b, 1-2
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (register_range
-        start: (register)
-        end: (register))
+      argument: (argument
+        (register)
+        (register))
       argument: (identifier)))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (register_range
-        start: (register)
-        end: (register))
+      argument: (argument
+        (register)
+        (register))
       argument: (identifier)))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (identifier)
-        right: (identifier))
-      argument: (binary_expression
-        left: (integer)
-        right: (integer)))))
+      argument: (argument
+        (identifier)
+        (identifier))
+      argument: (argument
+        (integer)
+        (integer)))))
+
+================================================================================
+A comma ends a macro argument even inside parentheses, as GNU as reads it
+================================================================================
+
+m (a, b), c
+m x, (a b)
+m x, (1)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        (identifier))
+      argument: (argument
+        (identifier))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (integer)))))

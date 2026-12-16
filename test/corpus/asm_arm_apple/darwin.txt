@@ -1,0 +1,48 @@
+================================================================================
+Darwin sections, zero fill, version, symbol and linker hint directives
+================================================================================
+
+.section __TEXT,__text,regular,pure_instructions
+.zerofill __DATA,__bss,_buffer,64,4
+.build_version macos, 14, 0 sdk_version 14, 0
+.subsections_via_symbols
+.private_extern _f
+.loh AdrpAdd Lloh0, Lloh1
+.text
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier)
+    argument: (identifier)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier)
+    argument: (identifier)
+    argument: (integer)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (integer)
+    argument: (integer)
+    argument: (identifier)
+    argument: (integer)
+    argument: (integer))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (local_identifier)
+    argument: (local_identifier))
+  (directive
+    name: (directive_name)))

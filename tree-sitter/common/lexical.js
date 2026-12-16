@@ -6,7 +6,9 @@ const GAS_NAME_START = '[A-Za-z_]';
 const GAS_IDENTIFIER = `${GAS_NAME_START}${GAS_NAME}*`;
 const GAS_DOT_NAME = `\\.${GAS_NAME}+`;
 const GAS_DOLLAR_NAME = `\\$${GAS_NAME}*`;
-const GAS_MACRO_ARGUMENT = "\\\\(\\.?[A-Za-z_][A-Za-z0-9_.$]*'?|@|\\+)";
+const GAS_MACRO_NAME = '\\\\\\.?[A-Za-z_][A-Za-z0-9_.$]*';
+const GAS_MACRO_MARK = '\\\\[@+]';
+const GAS_MACRO_ARGUMENT = `${GAS_MACRO_NAME}|${GAS_MACRO_MARK}`;
 const GAS_QUOTED_NAME = '"(?:[^"\\\\]|\\\\.)*"';
 const GAS_INTEGER_DIGITS = '(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)';
 const GAS_INTEGER_SUFFIX = '([uU][lL]{0,2}|[lL]{1,2}[uU]?)?';
@@ -38,7 +40,9 @@ function nasmRadixFloats(prefix, digit) {
 
 module.exports = {
     gas: {
+        inputEnd: true,
         spacedJoins: true,
+        oneLabelPerLine: false,
         nameCharacter: new RegExp(GAS_NAME),
         identifier: new RegExp(GAS_IDENTIFIER),
         dotIdentifier: new RegExp(GAS_DOT_NAME),
@@ -71,7 +75,8 @@ module.exports = {
         ],
         escapedQuote: '"',
         escape: /[0-7]{1,3}|[xX][0-9a-fA-F]+|[^0-7xX\n]/,
-        macroArgument: new RegExp(GAS_MACRO_ARGUMENT),
+        macroName: new RegExp(GAS_MACRO_NAME),
+        macroMark: new RegExp(GAS_MACRO_MARK),
         nameStart: new RegExp(GAS_NAME_START),
         labelName: ({ dollarLabels = false, name = GAS_IDENTIFIER } = {}) => {
             const word = [
@@ -93,6 +98,7 @@ module.exports = {
     },
     nasm: {
         spacedJoins: false,
+        oneLabelPerLine: true,
         nameCharacter: new RegExp(NASM_NAME),
         identifier: new RegExp(NASM_IDENTIFIER),
         dotIdentifier: new RegExp(NASM_DOT_IDENTIFIER),

@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: MIT
 
+const { callComma } = require('../core.js');
 const { ROLES } = require('../roles.js');
-const { joinedValues, operandStep } = require('../syntax/gas.js');
+const { operandStep } = require('../syntax/gas.js');
 
 const DOLLAR_LABELS = ['AUTO', 'ARM'];
 const POSITIONAL_MACRO_ARGUMENTS = ['ARM_APPLE'];
 const AARCH32 = ['AUTO', 'ARM'];
 const GNU_AS = ['AUTO', 'ARM'];
 const APPLE_LOCALS = ['ARM_APPLE'];
-const LINKER_HINTS = ['ARM_APPLE'];
+const LINKER_HINTS = ['AUTO', 'ARM_APPLE'];
 
 const APPLE_LOCAL_PRECEDENCE = 1;
 
 function separated($, step, missing) {
-    return seq(',', choice(step, missing));
+    return seq(callComma($), choice(step, missing));
 }
 
 function roleSlot(role, index, $) {
@@ -86,7 +87,7 @@ function memoryOperand($, open, element) {
         open,
         choice(field('operand', element), $._missing_element),
         optional(field('alignment', $.alignment)),
-        repeat(seq(',', choice(field('operand', element), $._missing_element))),
+        repeat(seq(callComma($), choice(field('operand', element), $._missing_element))),
         choice(']', $._unclosed_bracket),
         optional(alias($._writeback_bang, '!')),
     ));
@@ -143,7 +144,7 @@ module.exports = (ctx) => {
                 choice(
                     alias($._arm_register, $.register),
                     prec(1, $._symbol),
-                    prec(1, $.macro_argument),
+                    prec(1, $._macro_argument),
                     prec(1, $.concatenation),
                     alias($._arm_register_concatenation, $.concatenation),
                     ...(positionalArguments ? [alias($._darwin_argument, $.macro_argument)] : []),
@@ -159,7 +160,7 @@ module.exports = (ctx) => {
                         field('register', $._register_name),
                         alias($._index_open, '['),
                         field('index', $._index),
-                        repeat(seq(',', field('index', $._index))),
+                        repeat(seq(callComma($), field('index', $._index))),
                         choice(']', $._unclosed_bracket),
                     ),
                 ),
@@ -171,11 +172,6 @@ module.exports = (ctx) => {
                     field('end', $._expression),
                 ),
             memory_operand: ($) => memoryOperand($, '[', $._memory_element),
-            _call_memory: ($) =>
-                memoryOperand($, seq($._bracketed_argument, '['), $._call_memory_element),
-            _call_memory_element: ($) =>
-                choice($._memory_element, alias($._joined_memory_elements, $.argument)),
-            _joined_memory_elements: ($) => joinedValues(ctx, $, $._memory_element),
             _memory_element: ($) =>
                 choice(
                     alias($._arm_register, $.register),
@@ -186,14 +182,18 @@ module.exports = (ctx) => {
                     $.alignment,
                     $._expression,
                 ),
-            alignment: ($) => seq(alias($._bracket_colon, ':'), field('value', $.integer)),
+            alignment: ($) =>
+                seq(
+                    alias($._bracket_colon, ':'),
+                    choice(field('value', $.integer), $._missing_expression),
+                ),
             register_list: ($) =>
                 prec.right(seq(
                     '{',
                     choice($._list_item, $._missing_register),
                     repeat(
                         choice(
-                            seq(',', choice($._list_item, $._missing_register)),
+                            seq(callComma($), choice($._list_item, $._missing_register)),
                             seq($._call_gap, $._list_item),
                         ),
                     ),
@@ -214,12 +214,6 @@ module.exports = (ctx) => {
                     field('start', $._register_name),
                     alias($._range_dash, '-'),
                     choice(field('end', $._register_name), $._missing_register),
-                ),
-            _register_value_range: ($) =>
-                seq(
-                    field('start', alias($._arm_register, $.register)),
-                    alias($._range_dash, '-'),
-                    choice(field('end', alias($._arm_register, $.register)), $._missing_register),
                 ),
             register_alias: ($) =>
                 seq(
@@ -244,32 +238,6 @@ module.exports = (ctx) => {
                 choice(alias($._condition, $.condition), $._instruction_operand),
             _system_operand: ($) =>
                 choice(alias($._system_register, $.register), $._instruction_operand),
-            _register_directive: ($) =>
-                seq(
-                    field(
-                        'name',
-                        choice(
-                            alias($._cfi_register_directive, $.directive_name),
-                            ...(gnu ? [alias($._unwind_register_directive, $.directive_name)] : []),
-                        ),
-                    ),
-                    optional(
-                        seq(
-                            field('argument', $._register_argument),
-                            repeat(
-                                seq(
-                                    ',',
-                                    choice(
-                                        field('argument', $._register_argument),
-                                        $._missing_register_argument,
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            _register_argument: ($) =>
-                choice(alias($._arm_register, $.register), $.register_list, $._operand),
             ...(linkerHints
                 ? {
                     _linker_hint: ($) =>
@@ -373,7 +341,6 @@ module.exports = (ctx) => {
             instruction: ROLES.map(roleInstruction),
             _statement: [
                 ($) => $.register_alias,
-                ($) => alias($._register_directive, $.directive),
                 ...(linkerHints ? [($) => alias($._linker_hint, $.directive)] : []),
             ],
             _immediate_prefix: [
@@ -382,8 +349,11 @@ module.exports = (ctx) => {
             ],
             _immediate_value: [($) => $._expression, ($) => alias($._dot_float, $.float)],
             _value: [($) => $.immediate],
-            _call_item: [($) => alias($._register_value_range, $.register_range)],
-            _bracket_value: [($) => alias($._call_memory, $.memory_operand)],
+            _register_argument: [
+                ($) => alias($._arm_register, $.register),
+                ($) => $.register_list,
+            ],
+            _run_symbol_piece: [($) => alias($._arm_register, $.register)],
             ...(positionalArguments
                 ? { _glue_head: [($) => alias($._darwin_argument, $.macro_argument)] }
                 : {}),

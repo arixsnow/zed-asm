@@ -146,7 +146,7 @@ function check(
 }
 
 const push = (operand: string) => `push ${operand}`;
-const long = (operand: string) => `.long ${operand}`;
+const cfi = (operand: string) => `.cfi_def_cfa_register ${operand}`;
 const noprefix = (operand: string) => `.intel_syntax noprefix\npush ${operand}`;
 
 function indexCases(register: Register, mark: string): [string, boolean][] {
@@ -167,7 +167,7 @@ test('every generated x86 GAS register reads as a register with % and in noprefi
     assert.deepStrictEqual(NOT_GAS_REGISTERS.filter((name) => names.has(name)), []);
     const indexed = table.filter(({ indexes }) => indexes > 0);
     for (const grammar of X86_GAS) {
-        check(failures, grammar, long, [
+        check(failures, grammar, cfi, [
             ...table.flatMap(({ name, intel }) =>
                 cases(name).map((spelling): [string, boolean] => [`%${spelling}`, !intel])
             ),

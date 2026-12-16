@@ -33,11 +33,11 @@ x: E = 5
       value: (integer))))
 
 ================================================================================
-Assignment directives stay directives, so .set also takes options
+Assignment directives take a name, a comma and a value
 ================================================================================
 
     .equ F, 6
-    .set noreorder
+    .set G, F + 1
 
 --------------------------------------------------------------------------------
 
@@ -48,4 +48,7 @@ Assignment directives stay directives, so .set also takes options
     argument: (integer))
   (directive
     name: (directive_name)
-    argument: (identifier)))
+    argument: (identifier)
+    argument: (binary_expression
+      left: (identifier)
+      right: (integer))))

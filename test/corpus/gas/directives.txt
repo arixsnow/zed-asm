@@ -87,7 +87,7 @@ A dot-word that only starts with a block or blank-separated word is a macro call
 .macros 1
 .ifx 1
 .irpz 1
-.loc_label 1
+.loc_label here
 .filex 1
 
 --------------------------------------------------------------------------------
@@ -107,7 +107,7 @@ A dot-word that only starts with a block or blank-separated word is a macro call
       argument: (integer)))
   (directive
     name: (directive_name)
-    argument: (integer))
+    argument: (identifier))
   (macro_call
     function: (identifier)
     arguments: (argument_list

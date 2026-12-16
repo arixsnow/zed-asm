@@ -151,9 +151,12 @@ test('choice points merge alternatives from every module without duplicates', ()
     for (const name of ['_expression', 'string', 'symbol_type', '_register']) {
         assert.ok(value.includes(name), `_value should offer ${name}`);
     }
-    const operand = members('_operand');
-    for (const name of ['_value', 'keyword_argument']) {
-        assert.ok(operand.includes(name), `_operand should offer ${name}`);
+    const registerArgument = members('_register_argument');
+    for (const name of ['_value', 'register_list']) {
+        assert.ok(
+            registerArgument.includes(name),
+            `_register_argument should offer ${name}`,
+        );
     }
     const instructionOperand = members('_instruction_operand');
     for (const name of ['_value', 'shift', 'memory_operand', 'register_list', 'literal_pool']) {

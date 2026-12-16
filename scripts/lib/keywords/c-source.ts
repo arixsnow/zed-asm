@@ -70,12 +70,50 @@ export function bracedBody(text: string, from: number): string {
     throw new Error('unbalanced braces');
 }
 
+export interface Block {
+    head: string;
+    condition: string | undefined;
+}
+
+export function enclosingBlocks(text: string, position: number): Block[] {
+    const blocks: Block[] = [];
+    const parentheses: number[] = [];
+    let group: [number, number] | undefined;
+    let index = 0;
+    while (index < position) {
+        const character = text[index];
+        if (character === '"' || character === "'") {
+            index = skipQuoted(text, index);
+            continue;
+        }
+        if (character === '(') {
+            parentheses.push(index);
+        } else if (character === ')') {
+            const open = parentheses.pop();
+            group = open === undefined ? undefined : [open, index];
+        } else if (character === '{') {
+            const attached = group !== undefined && text.slice(group[1] + 1, index).trim() === '';
+            const start = attached && group !== undefined ? group[0] : index;
+            blocks.push({
+                head: text.slice(0, start).trimEnd().slice(-16),
+                condition: attached && group !== undefined
+                    ? text.slice(group[0] + 1, group[1])
+                    : undefined,
+            });
+        } else if (character === '}') {
+            blocks.pop();
+        }
+        index++;
+    }
+    return blocks;
+}
+
 export function withoutPreprocessorLines(text: string): string {
     return text.replace(/^[ \t]*#(?:.*\\\n)*.*$/gm, '');
 }
 
-export function initializerElements(body: string): string[] {
-    const elements: string[] = [];
+function splitAtTopLevel(body: string, separator: string): string[] {
+    const parts: string[] = [];
     let depth = 0;
     let start = 0;
     let index = 0;
@@ -89,17 +127,25 @@ export function initializerElements(body: string): string[] {
             depth++;
         } else if (')}]'.includes(character)) {
             depth--;
-        } else if (character === ',' && depth === 0) {
-            elements.push(body.slice(start, index).trim());
+        } else if (character === separator && depth === 0) {
+            parts.push(body.slice(start, index).trim());
             start = index + 1;
         }
         index++;
     }
     const last = body.slice(start).trim();
     if (last !== '') {
-        elements.push(last);
+        parts.push(last);
     }
-    return elements.filter((element) => element !== '');
+    return parts.filter((part) => part !== '');
+}
+
+export function initializerElements(body: string): string[] {
+    return splitAtTopLevel(body, ',');
+}
+
+export function statements(body: string): string[] {
+    return splitAtTopLevel(body, ';');
 }
 
 export function leadingString(element: string): string | undefined {

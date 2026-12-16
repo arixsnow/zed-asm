@@ -115,10 +115,9 @@ m (1) + 2, 3
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (parenthesized_expression
-          (integer))
-        right: (integer))
+      argument: (argument
+        (integer)
+        (integer))
       argument: (integer))))
 
 ================================================================================
@@ -181,8 +180,8 @@ dd g((1))
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (integer)
-        argument: (integer))
+        (integer)
+        (integer))
       argument: (integer)))
   (macro_call
     function: (identifier)
@@ -192,39 +191,37 @@ dd g((1))
     function: (identifier)
     arguments: (argument_list
       argument: (argument_list
-        argument: (integer)
-        argument: (integer))
+        (integer)
+        (integer))
       argument: (argument_list
-        argument: (argument
-          (identifier)
-          (decorated_operand
-            operand: (register)
-            decorator: (decorator)
-            decorator: (decorator)))
-        argument: (register)
-        argument: (register))))
+        (identifier)
+        (register)
+        (decorator)
+        (decorator)
+        (register)
+        (register))))
   (directive
     name: (directive_name)
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
         argument: (argument_list
-          argument: (integer)
-          argument: (integer)))))
+          (integer)
+          (integer)))))
   (directive
     name: (directive_name)
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
         argument: (argument_list
-          argument: (integer)
-          argument: (integer)))))
+          (integer)
+          (integer)))))
   (directive
     name: (directive_name)
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (parenthesized_expression
+        argument: (argument_list
           (integer))))))
 
 ================================================================================
@@ -265,7 +262,7 @@ dq %limit("params")
         argument: (string)))))
 
 ================================================================================
-A %map call takes a macro reference with colon subparameters
+A %map call takes its arguments as tokens, colons and parentheses included
 ================================================================================
 
 db %map(alpha, foo, bar)
@@ -288,9 +285,9 @@ db %map(alpha:("!"):2, foo, bar)
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (macro_reference
-          name: (identifier)
-          count: (integer))
+        argument: (argument
+          (identifier)
+          (integer))
         argument: (identifier)
         argument: (identifier))))
   (directive
@@ -298,11 +295,11 @@ db %map(alpha:("!"):2, foo, bar)
     argument: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (macro_reference
-          name: (identifier)
-          parameters: (argument_list
-            argument: (string))
-          count: (integer))
+        argument: (argument
+          (identifier)
+          (argument_list
+            (string))
+          (integer))
         argument: (identifier)
         argument: (identifier)))))
 
@@ -385,7 +382,7 @@ sectalign {4}
 (source_file
   (structure
     name: (argument_list
-      argument: (identifier))
+      (identifier))
     body: (structure_body
       (label
         name: (local_identifier))
@@ -394,25 +391,24 @@ sectalign {4}
         argument: (integer))))
   (structure_instance
     name: (argument_list
-      argument: (identifier))
+      (identifier))
     body: (body
       (field_initializer
         field: (argument_list
-          argument: (identifier))
+          (identifier))
         statement: (directive
           name: (directive_name)
           argument: (integer)))
       (field_initializer
         field: (identifier)
         argument: (argument_list
-          argument: (argument
-            (identifier)
-            (integer))))))
+          (identifier)
+          (integer)))))
   (directive
     name: (directive_name)
     argument: (argument_list
-      argument: (integer)))
+      (integer)))
   (directive
     name: (directive_name)
     argument: (argument_list
-      argument: (integer))))
+      (integer))))

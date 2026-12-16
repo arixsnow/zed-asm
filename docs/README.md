@@ -13,3 +13,8 @@
 | [performance.md](performance.md)                       | parse, edit and query cost, the rules that keep it down, and its limits                                                             |
 | [adding-an-architecture.md](adding-an-architecture.md) | the steps for a new architecture                                                                                                    |
 | [qa.md](qa.md)                                         | the checks in the real Zed app                                                                                                      |
+| [sources/gas.md](sources/gas.md)                       | how GNU as reads a file, from its source                                                                                            |
+| [sources/clang.md](sources/clang.md)                   | how clang's integrated assembler reads a file, from its source                                                                      |
+| [sources/nasm.md](sources/nasm.md)                     | how nasm reads a file, from its source                                                                                              |
+| [sources/yasm.md](sources/yasm.md)                     | where yasm reads NASM syntax differently from nasm, from its source                                                                 |
+| [sources/cpp.md](sources/cpp.md)                       | how the C preprocessor reads a `.S` file, from GCC's and clang's source                                                             |

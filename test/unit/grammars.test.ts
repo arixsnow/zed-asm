@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ROOT } from '../../scripts/lib/files.ts';
-import { run } from '../../scripts/lib/grammars.ts';
+import { run, runAsync } from '../../scripts/lib/grammars.ts';
 
 const SCRATCH = join('.build', 'run-probe');
 const GRAMMAR = join('tree-sitter', 'asm_x86_gas');
@@ -34,4 +34,25 @@ test('run adds the given environment to the inherited one', () => {
         env: { TREE_SITTER_ABI_VERSION: '14' },
     });
     assert.match(output, /TREE_SITTER_ABI_VERSION=14/);
+});
+
+test('runAsync captures both streams, the status and the given environment', async () => {
+    const { ok, status, output } = await runAsync('sh', [
+        '-c',
+        'echo "out $PROBE"; echo err >&2; exit 3',
+    ], { env: { PROBE: 'value' } });
+    assert.deepStrictEqual({ ok, status }, { ok: false, status: 3 });
+    assert.match(output, /out value/);
+    assert.match(output, /err/);
+});
+
+test('runAsync kills a command that runs past its time', async () => {
+    const start = performance.now();
+    const { ok, status } = await runAsync('sleep', ['30'], { timeoutMilliseconds: 200 });
+    assert.deepStrictEqual({ ok, status }, { ok: false, status: null });
+    assert.ok(performance.now() - start < 10_000);
+});
+
+test('runAsync rejects when the command does not exist', async () => {
+    await assert.rejects(runAsync('no-such-command-here', []), /ENOENT|not found/i);
 });

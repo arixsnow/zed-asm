@@ -58,7 +58,9 @@ pass or fail by themselves. A modeline such as `// vim: ft=arm` selects an exact
 | 32 | Type `struc point`, `.x: resd 1`, `.y: resd 1`, `endstruc`                                          | Fields stay at the body level, and `endstruc` aligns         |
 | 33 | Pick a macro, a `%define`, a structure, a field and a label in a NASM outline                       | The cursor jumps to each                                     |
 | 34 | In NASM, run Move to Enclosing Bracket after `{` in `m {1, 2}` and after `%(` in `db %(1, 2)`       | The cursor jumps to the matching `}` or `)`                  |
-| 35 | Read the Zed log                                                                                    | No errors about the asm grammars or queries                  |
+| 35 | Type `global start:function{` in a NASM file, then a new line                                       | Zed keeps responding and the file holds both lines           |
+| 36 | Press Backspace at the start of `#define X 1` on the line after `a:`                                | The joined `#define X 1` has the comment color               |
+| 37 | Read the Zed log                                                                                    | No errors about the asm grammars or queries                  |
 
 At the end of a file, with nothing after the cursor, Zed ignores scope-based settings
 ([editor.md](editor.md#comments)). Checks 9, 10 and 13 run with a line after the cursor.

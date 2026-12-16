@@ -1,22 +1,15 @@
 // SPDX-License-Identifier: MIT
 
-const {
-    argumentGroup,
-    bracketGroup,
-    cppArguments,
-    cppRules,
-    joinedValues,
-    macroArgumentList,
-} = require('../syntax/gas.js');
+const { callComma } = require('../core.js');
+const { cppArguments } = require('../syntax/gas.js');
 const { intelLevels, x86Decorators } = require('./x86.js');
 
 const PREFIX_SEMICOLONS = ['AUTO'];
-const BRACKET_GROUPS = ['X86_GAS'];
 
 function plainList($, first, rest) {
     return seq(
         field('operand', first),
-        repeat(seq(',', choice(field('operand', rest), $._missing_operand))),
+        repeat(seq(callComma($), choice(field('operand', rest), $._missing_operand))),
     );
 }
 
@@ -35,7 +28,6 @@ module.exports = (ctx) => {
     const intel = intelLevels(ctx);
     const { levels } = intel;
     return {
-        conflicts: [($) => [$._intel_parenthesized, $._intel_operand]],
         rules: {
             _register_concatenation: ($) =>
                 seq(
@@ -51,7 +43,7 @@ module.exports = (ctx) => {
                         field('operand', $._instruction_operand),
                     ),
                 ),
-            _memory_name: ($) => prec(1, choice($.identifier, $.macro_argument, $.concatenation)),
+            _memory_name: ($) => prec(1, choice($.identifier, $._macro_argument, $.concatenation)),
             _decorated_call_statement: ($) =>
                 seq(
                     field('function', alias($._macro_name, $.identifier)),
@@ -79,11 +71,12 @@ module.exports = (ctx) => {
                                 field('base', choice($._x86_register, $._memory_name)),
                                 $._after_memory_register,
                             ),
-                            seq(alias($._memory_comma, ','), $._after_memory_comma),
+                            seq(callComma($, alias($._memory_comma, ',')), $._after_memory_comma),
                         ),
                     ),
                 ),
-            _after_memory_register: ($) => choice($._memory_close, seq(',', $._after_memory_comma)),
+            _after_memory_register: ($) =>
+                choice($._memory_close, seq(callComma($), $._after_memory_comma)),
             _after_memory_comma: ($) =>
                 choice(
                     $._memory_close,
@@ -92,7 +85,7 @@ module.exports = (ctx) => {
                         choice(
                             $._memory_close,
                             seq(
-                                ',',
+                                callComma($),
                                 optional(field('scale', $._expression)),
                                 choice(')', $._unclosed),
                             ),
@@ -113,6 +106,15 @@ module.exports = (ctx) => {
                         ),
                     ),
                 ),
+            _insn_statement: ($) =>
+                seq(
+                    field('name', alias($._insn_directive, $.directive_name)),
+                    optional(field('argument', alias($._insn_encoding, $.identifier))),
+                    field('argument', $._expression),
+                    optional(field('argument', alias($._opcode_extension, $.identifier))),
+                    optional(seq(callComma($), $._operands)),
+                ),
+            _insn_encoding: () => token(prec(1, /(?:VEX|EVEX|XOP[0-9]+)(?:\.[0-9A-Za-z_]+)*/)),
             _syntax_directive: ($) =>
                 seq(
                     field('name', alias(choice($._intel_syntax, $._att_syntax), $.directive_name)),
@@ -150,15 +152,9 @@ module.exports = (ctx) => {
                     field('function', $.identifier),
                     field('arguments', alias($._intel_argument_list, $.argument_list)),
                 ),
-            _intel_argument_list: ($) => cppArguments($, $._call_arguments, $._intel_cpp_argument),
+            _intel_argument_list: ($) => cppArguments($, $._call_arguments),
             _intel_call_concatenation: ($) =>
                 seq(alias($._intel_macro_call, $.macro_call), $._glued_pieces),
-            _intel_call_item: ($) => choice($._intel_operand, alias($._pp_number, $.identifier)),
-            ...cppRules(
-                'intel_',
-                ($) => $._intel_call_item,
-                ($) => alias($._intel_macro_call, $.macro_call),
-            ),
             _word_binary: ($) =>
                 choice(
                     ...INTEL_WORD_OPERATORS.map(([word, sameAs]) =>
@@ -200,44 +196,24 @@ module.exports = (ctx) => {
                     ),
                 ),
             _flags_att_first: ($) => choice($._value, $._plain_att_operand),
-            _intel_call_argument: ($) => choice($._intel_call_value, $.keyword_argument),
-            _intel_call_value: ($) =>
-                choice($._intel_call_item, alias($._intel_argument_group, $.argument_list)),
-            _joined_intel_values: ($) => joinedValues(ctx, $, $._intel_call_value),
-            ...(BRACKET_GROUPS.includes(ctx.dialect)
-                ? { _bracket_group: ($) => bracketGroup($, $._call_item) }
-                : {}),
-            _intel_argument_group: ($) => argumentGroup($, $._intel_call_item),
             ...(prefixSemicolons
                 ? { _prefix_instruction: ($) => field('prefix', alias($._prefix_word, $.prefix)) }
                 : {}),
         },
         choices: {
-            ...(BRACKET_GROUPS.includes(ctx.dialect)
-                ? { _bracket_value: [($) => alias($._bracket_group, $.argument_list)] }
-                : {}),
+            _run_symbol_piece: [
+                ($) => alias($._percent_name, $.register),
+                ($) => alias($._register, $.register),
+            ],
+            _run_other_piece: [($) => $.decorator],
             _x86_register: [
                 ($) => decorates(alias($._percent_name, $.register)),
                 ($) => decorates(alias($._register_call, $.register)),
                 ($) => decorates(alias($._register_concatenation, $.concatenation)),
             ],
             _intel_operand: [($) => $.decorator],
-            _decorator_value: [($) => $.macro_argument, ($) => $.identifier],
+            _decorator_value: [($) => $._macro_argument, ($) => $.identifier],
             _plain_intel_operand: [($) => $.immediate],
-            _macro_arguments: [
-                ($) =>
-                    seq(
-                        $._intel_operands,
-                        macroArgumentList(ctx, $, $._intel_call_argument, $._joined_intel_values),
-                    ),
-            ],
-            _statement_arguments: [
-                ($) =>
-                    seq(
-                        $._intel_operands,
-                        cppArguments($, $._statement_call, $._intel_cpp_argument),
-                    ),
-            ],
             _intel_expression: [
                 ($) => $.float,
                 ($) => $.char,
@@ -246,7 +222,7 @@ module.exports = (ctx) => {
                 ($) => alias($.string, $.identifier),
                 ($) => alias($._intel_macro_call, $.macro_call),
                 ($) => $.relocation,
-                ($) => $.macro_argument,
+                ($) => $._macro_argument,
                 ($) => $.concatenation,
                 ($) => alias($._intel_call_concatenation, $.concatenation),
             ],
@@ -275,6 +251,7 @@ module.exports = (ctx) => {
             symbol_type: [($) => seq(alias($._type_mark, '@'), choice($.identifier, $.integer))],
             _statement: [
                 ($) => alias($._syntax_directive, $.directive),
+                ($) => alias($._insn_statement, $.directive),
                 ($) => alias($._decorated_call_statement, $.macro_call),
             ],
             _value: [($) => alias($._register, $.register)],

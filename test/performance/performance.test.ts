@@ -8,19 +8,18 @@ import { join } from 'node:path';
 import { filesUnder, ROOT } from '../../scripts/lib/files.ts';
 import { languageArgs, run } from '../../scripts/lib/grammars.ts';
 import { manifest } from '../../scripts/lib/manifest.ts';
-import { parseTiming, queryTime } from '../../scripts/lib/measure.ts';
-import { parseFiles, PRINTABLE } from '../lib/parse.ts';
+import { parseInstructions, queryInstructions } from '../../scripts/lib/measure.ts';
+import { inParallel } from '../../scripts/lib/parallel.ts';
+import { PRINTABLE } from '../lib/parse.ts';
 
 const SCRATCH = join(ROOT, '.build', 'performance');
-const TIMEOUT_MICROSECONDS = 20_000_000;
-const RUNS = 3;
-const BASE_SIZE = 100_000;
-const MAX_GROWTH = 3;
-const MAX_EDIT_SHARE = 0.5;
-const SWEEP_LENGTH = 4_000;
-const SWEEP_GROWTH = 2.5;
-const SWEEP_FLOOR_MS = 0.5;
-const BLOCK_LINES = 5_000;
+const BASE_SIZE = 25_000;
+const EDIT_SIZE = 600_000;
+const MAX_GROWTH = 2.15;
+const MAX_EDIT_SHARE = 0.1;
+const SWEEP_LENGTH = 2_000;
+const SWEEP_CHUNK = 24;
+const BLOCK_LINES = 2_500;
 const RELEX_COPIES = 200;
 
 const VALID = readFileSync(join(ROOT, 'test', 'fixtures', 'x86-att', 'basics.s'), 'utf8');
@@ -128,29 +127,60 @@ function write(name: string, content: string | Uint8Array): string {
     return file;
 }
 
-test('hostile input costs time in proportion to its size', () => {
-    const failures: string[] = [];
-    for (const [kind, make] of Object.entries(HOSTILE)) {
-        const small = write(`${kind.replaceAll(' ', '-')}-1.s`, make(BASE_SIZE));
-        const large = write(`${kind.replaceAll(' ', '-')}-2.s`, make(2 * BASE_SIZE));
-        for (const grammar of ['asm_auto', 'asm_x86_nasm']) {
-            const options = { runs: RUNS, timeoutMicroseconds: TIMEOUT_MICROSECONDS };
-            const growth = parseTiming(grammar, large, options).parse /
-                Math.max(parseTiming(grammar, small, options).parse, 0.5);
-            if (growth > MAX_GROWTH) {
-                failures.push(
-                    `${grammar} ${kind}: doubling the input multiplied the time by ${
-                        growth.toFixed(2)
-                    }`,
-                );
-            }
-        }
-    }
+async function assertLinear<T extends { label: string }>(
+    cases: T[],
+    count: (item: T) => Promise<number[]>,
+): Promise<void> {
+    const growths = await inParallel(cases, async (item) => {
+        const [small, large] = await count(item);
+        return { label: item.label, growth: large / small };
+    });
+    const failures = growths
+        .filter(({ growth }) => !(growth <= MAX_GROWTH))
+        .map(({ label, growth }) =>
+            `${label}: doubling the input multiplied the instructions by ${growth.toFixed(2)}`
+        );
     assert.ok(failures.length === 0, failures.join('\n'));
+}
+
+test('hostile input costs instructions in proportion to its size', async () => {
+    const cases = Object.entries(HOSTILE).flatMap(([kind, make]) => {
+        const name = kind.replaceAll(' ', '-');
+        const files = [
+            write(`${name}-1.s`, make(BASE_SIZE)),
+            write(`${name}-2.s`, make(2 * BASE_SIZE)),
+        ];
+        return ['asm_auto', 'asm_x86_nasm'].map((grammar) => ({
+            label: `${grammar} ${kind}`,
+            grammar,
+            files,
+        }));
+    });
+    await assertLinear(cases, ({ grammar, files }) => parseInstructions(grammar, files));
 });
 
-test('a one-character edit reuses the tree instead of reparsing the file', () => {
-    const failures: string[] = [];
+interface EditCase {
+    label: string;
+    grammar: string;
+    file: string;
+    edit: string;
+}
+
+async function assertReused(cases: EditCase[]): Promise<void> {
+    const counts = await inParallel(
+        cases,
+        ({ grammar, file, edit }) => parseInstructions(grammar, [file], [edit]),
+    );
+    const failures = cases.flatMap(({ label }, index) => {
+        const [parse, edit] = counts[index];
+        return edit <= MAX_EDIT_SHARE * parse
+            ? []
+            : [`${label}: an edit took ${edit} instructions against ${parse} for a full parse`];
+    });
+    assert.ok(failures.length === 0, failures.join('\n'));
+}
+
+test('a one-character edit reuses the tree instead of reparsing the file', async () => {
     const fixtures: Record<string, string> = {
         asm_auto: 'x86-att/basics.s',
         asm_arm: 'a64-gnu/basics.s',
@@ -158,60 +188,47 @@ test('a one-character edit reuses the tree instead of reparsing the file', () =>
         asm_x86_gas: 'x86-intel/basics.s',
         asm_x86_nasm: 'x86-nasm/basics.asm',
     };
-    for (const { grammar } of manifest.languages) {
+    await assertReused(manifest.languages.map(({ grammar }) => {
         const text = readFileSync(join(ROOT, 'test', 'fixtures', fixtures[grammar]), 'utf8');
-        const copies = Math.ceil((6 * BASE_SIZE) / text.length);
-        const file = write(`edit-${grammar}.s`, text.repeat(copies));
+        const copies = Math.ceil(EDIT_SIZE / text.length);
         const middle = Math.floor((copies * text.split('\n').length) / 2);
-        const { parse, edit } = parseTiming(grammar, file, {
-            runs: RUNS,
-            timeoutMicroseconds: TIMEOUT_MICROSECONDS,
-            edits: [`${middle},0 0  `],
-        });
-        if (edit === undefined || edit > MAX_EDIT_SHARE * parse) {
-            failures.push(
-                `${grammar}: an edit took ${edit} ms against ${parse} ms for a full parse`,
-            );
-        }
-    }
-    assert.ok(failures.length === 0, failures.join('\n'));
+        return {
+            label: grammar,
+            grammar,
+            file: write(`edit-${grammar}.s`, text.repeat(copies)),
+            edit: `${middle},0 0  `,
+        };
+    }));
 });
 
-test('an edit inside a block, or typed at the end of a file inside an open block, reuses the tree', () => {
-    const failures: string[] = [];
+test('an edit inside a block, or typed at the end of a file inside an open block, reuses the tree', async () => {
     const fixtures: Record<string, string> = {
         asm_auto: 'x86-att/basics.s',
         asm_arm: 'a64-gnu/basics.s',
         asm_arm_apple: 'a64-apple/basics.s',
         asm_x86_gas: 'x86-att/basics.s',
     };
-    for (const [grammar, fixture] of Object.entries(fixtures)) {
-        const text = readFileSync(join(ROOT, 'test', 'fixtures', fixture), 'utf8');
-        const copies = Math.ceil((6 * BASE_SIZE) / text.length);
-        const rows = copies * (text.split('\n').length - 1);
-        const cases: [string, string, string][] = [
-            [
-                'inside-one-block',
-                `.rept 2\n${text.repeat(copies)}.endr\n`,
-                `${Math.floor(rows / 2)},0 0  `,
-            ],
-            ['end-of-open-block', `.if 1\n${text.repeat(copies)}`, `${rows + 1},0 0 .`],
-        ];
-        for (const [name, source, edit] of cases) {
-            const file = write(`edit-${name}-${grammar}.s`, source);
-            const timing = parseTiming(grammar, file, {
-                runs: RUNS,
-                timeoutMicroseconds: TIMEOUT_MICROSECONDS,
-                edits: [edit],
-            });
-            if (timing.edit === undefined || timing.edit > MAX_EDIT_SHARE * timing.parse) {
-                failures.push(
-                    `${grammar} ${name}: an edit took ${timing.edit} ms against ${timing.parse} ms for a full parse`,
-                );
-            }
-        }
-    }
-    assert.ok(failures.length === 0, failures.join('\n'));
+    await assertReused(
+        Object.entries(fixtures).flatMap(([grammar, fixture]) => {
+            const text = readFileSync(join(ROOT, 'test', 'fixtures', fixture), 'utf8');
+            const copies = Math.ceil(EDIT_SIZE / text.length);
+            const rows = copies * (text.split('\n').length - 1);
+            const shapes: [string, string, string][] = [
+                [
+                    'inside-one-block',
+                    `.rept 2\n${text.repeat(copies)}.endr\n`,
+                    `${Math.floor(rows / 2)},0 0  `,
+                ],
+                ['end-of-open-block', `.if 1\n${text.repeat(copies)}`, `${rows + 1},0 0 .`],
+            ];
+            return shapes.map(([name, source, edit]) => ({
+                label: `${grammar} ${name}`,
+                grammar,
+                file: write(`edit-${name}-${grammar}.s`, source),
+                edit,
+            }));
+        }),
+    );
 });
 
 function editedTokens(grammar: string, name: string, source: string, edit: string): number {
@@ -264,59 +281,31 @@ function sweepLine(unit: string, length: number): string {
     return `nop ${unit.repeat(length / unit.length)}\nnop\n`;
 }
 
-function parseTimes(grammar: string, sources: string[]): number[] {
-    const { output } = parseFiles(grammar, 'sweep', sources, [
-        '--quiet',
-        '--time',
-        '--timeout',
-        String(TIMEOUT_MICROSECONDS),
-    ]);
-    const times = sources.map(() => Number.NaN);
-    for (const [, index, time] of output.matchAll(/(\d+)\.s\s+Parse:\s+([\d.]+) ms/g)) {
-        times[Number(index)] = Number(time);
-    }
-    return times;
-}
-
-function sweepGrowth(small: number, large: number): number {
-    return large / Math.max(small, SWEEP_FLOOR_MS);
-}
-
-test('a line of any printable character, repeated, costs time in proportion to its length', () => {
+test('a line of any printable character, repeated, costs instructions in proportion to its length', async () => {
     const units = [...new Set(PRINTABLE.flatMap((char) => [char, `${char} `, `${char}a`]))];
-    const failures: string[] = [];
-    for (const { grammar } of manifest.languages) {
-        const times = parseTimes(
+    const sources = units.map((unit, index) =>
+        [1, 2].map((size) =>
+            write(`sweep-${index}-${size}.s`, sweepLine(unit, size * SWEEP_LENGTH))
+        )
+    );
+    const chunks = manifest.languages.flatMap(({ grammar }) =>
+        Array.from({ length: Math.ceil(units.length / SWEEP_CHUNK) }, (_, index) => ({
             grammar,
-            units.flatMap((
-                unit,
-            ) => [sweepLine(unit, SWEEP_LENGTH), sweepLine(unit, 2 * SWEEP_LENGTH)]),
-        );
-        const suspects = units.filter((_, index) =>
-            !(sweepGrowth(times[2 * index], times[2 * index + 1]) <= SWEEP_GROWTH)
-        );
-        for (const unit of suspects) {
-            const small: number[] = [];
-            const large: number[] = [];
-            for (let index = 0; index < RUNS; index++) {
-                const [first, second] = parseTimes(grammar, [
-                    sweepLine(unit, SWEEP_LENGTH),
-                    sweepLine(unit, 2 * SWEEP_LENGTH),
-                ]);
-                small.push(first);
-                large.push(second);
-            }
-            const growth = sweepGrowth(Math.min(...small), Math.min(...large));
-            if (!(growth <= SWEEP_GROWTH)) {
-                failures.push(
-                    `${grammar} ${JSON.stringify(unit)}: doubling the line multiplied the time by ${
-                        growth.toFixed(2)
-                    }`,
-                );
-            }
-        }
-    }
-    assert.ok(failures.length === 0, failures.join('\n'));
+            first: index * SWEEP_CHUNK,
+        }))
+    );
+    const counts = await inParallel(
+        chunks,
+        ({ grammar, first }) =>
+            parseInstructions(grammar, sources.slice(first, first + SWEEP_CHUNK).flat()),
+    );
+    const cases = chunks.flatMap(({ grammar, first }, chunk) =>
+        units.slice(first, first + SWEEP_CHUNK).map((unit, index) => ({
+            label: `${grammar} ${JSON.stringify(unit)}`,
+            counts: counts[chunk].slice(2 * index, 2 * index + 2),
+        }))
+    );
+    await assertLinear(cases, (item) => Promise.resolve(item.counts));
 });
 
 const BLOCK_SHAPES: [string, string, (lines: number) => string][] = [
@@ -326,34 +315,28 @@ const BLOCK_SHAPES: [string, string, (lines: number) => string][] = [
     ['one .rept body', 'gas', (lines) => `.rept 2\n${'    nop\n'.repeat(lines)}.endr\n`],
 ];
 
-test('every query costs time in proportion to the size of the block it runs over', () => {
-    const failures: string[] = [];
-    for (const { dir, grammar, syntax } of manifest.languages) {
+test('every query costs instructions in proportion to the size of the block it runs over', async () => {
+    const cases = manifest.languages.flatMap(({ dir, grammar, syntax }) => {
         const queries = filesUnder(join(ROOT, 'languages', dir)).filter((name) =>
             name.endsWith('.scm')
         );
-        for (const [shape, source, make] of BLOCK_SHAPES) {
-            if (source !== 'core' && source !== syntax) {
-                continue;
-            }
-            const name = shape.replaceAll(/[^a-z]+/g, '-');
-            const small = write(`query-${name}-${grammar}-1.s`, make(BLOCK_LINES));
-            const large = write(`query-${name}-${grammar}-2.s`, make(2 * BLOCK_LINES));
-            for (const query of queries.map((file) => join('languages', dir, file))) {
-                const growth = (runs: number) =>
-                    queryTime(grammar, query, large, runs) /
-                    Math.max(queryTime(grammar, query, small, runs), SWEEP_FLOOR_MS);
-                const first = growth(1);
-                const confirmed = first <= MAX_GROWTH ? first : growth(RUNS);
-                if (!(confirmed <= MAX_GROWTH)) {
-                    failures.push(
-                        `${grammar} ${query} on ${shape}: doubling the block multiplied the time by ${
-                            confirmed.toFixed(2)
-                        }`,
-                    );
-                }
-            }
-        }
-    }
-    assert.ok(failures.length === 0, failures.join('\n'));
+        return BLOCK_SHAPES.filter(([, source]) => source === 'core' || source === syntax).flatMap(
+            ([shape, , make]) => {
+                const name = shape.replaceAll(/[^a-z]+/g, '-');
+                const files = [1, 2].map((size) =>
+                    write(`query-${name}-${grammar}-${size}.s`, make(size * BLOCK_LINES))
+                );
+                return queries.map((query) => ({
+                    label: `${grammar} ${query} on ${shape}`,
+                    grammar,
+                    query: join('languages', dir, query),
+                    files,
+                }));
+            },
+        );
+    });
+    await assertLinear(cases, async ({ grammar, query, files }) => [
+        await queryInstructions(grammar, query, files[0]),
+        await queryInstructions(grammar, query, files[1]),
+    ]);
 });

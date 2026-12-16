@@ -1,0 +1,157 @@
+================================================================================
+Directives with arguments
+================================================================================
+
+.text
+.globl main
+.section .rodata,"a"
+.size main, .-main
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (string))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (binary_expression
+      left: (location_counter)
+      right: (identifier))))
+
+================================================================================
+Symbol types after %
+================================================================================
+
+.type main, %function
+.type main, %STT_FUNC
+.type main, %2
+.section .c,"a",%0x70000001
+.section .d,"a",%llvm_lto
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (string)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (string)
+    argument: (symbol_type)))
+
+================================================================================
+Directive arguments and relocations being typed keep to their own line
+================================================================================
+
+.type f,
+.long puts@
+ret
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (relocation
+      symbol: (identifier)))
+  (instruction
+    mnemonic: (mnemonic)))
+
+================================================================================
+A location-counter expression being typed keeps to its own line
+================================================================================
+
+.size main, .-
+nop
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (binary_expression
+      left: (location_counter)))
+  (instruction
+    mnemonic: (mnemonic)))
+
+================================================================================
+ELF types, a COFF type, versions, sections, a .comm without a comma and an empty .purgem
+================================================================================
+
+.type f, %function
+.type g object
+.type 32
+.symver f, f@@V_1.0, hidden
+.section .note.GNU-stack,"",%progbits
+.pushsection .text.x, "ax"
+.popsection
+.comm buf 64
+.weak a,
+.purgem
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (identifier)
+    argument: (identifier))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (string)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (string))
+  (directive
+    name: (directive_name))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (integer))
+  (directive
+    name: (directive_name)
+    argument: (identifier))
+  (directive
+    name: (directive_name)))

@@ -170,6 +170,19 @@ export class ParseTable {
         return symbols;
     }
 
+    statesReading(literals: Set<string>): number[] {
+        const ids = new Set(
+            [...this.#ids]
+                .filter(([symbol, id]) =>
+                    symbol.startsWith('anon_sym_') && literals.has(this.#names.get(id) ?? '')
+                )
+                .map(([, id]) => id),
+        );
+        return [...this.#large.keys(), ...this.#small.keys()].filter((state) =>
+            state !== 0 && [...this.#symbols(state)].some((id) => ids.has(id))
+        );
+    }
+
     acceptsAny(states: number[], names: Set<string>): boolean {
         const ids = [...names].map((name) => this.#id(`sym_${name}`));
         return states.some((state) => ids.some((id) => this.#symbols(state).has(id)));

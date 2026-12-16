@@ -560,3 +560,60 @@ nop
     body: (body
       (instruction
         mnemonic: (mnemonic)))))
+
+================================================================================
+%line and a # in the first column take a line number, an increment and a file
+================================================================================
+
+%line 12+1 file.asm
+%line 5 "x y.asm" ignored
+%line 7 +1
+# 12 "file.c" 1 3
+#12
+# text after a blank
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    increment: (integer)
+    file: (preproc_argument))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (string)
+    flags: (preproc_argument))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (preproc_argument))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (string)
+    flags: (preproc_argument))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer))
+  (line_marker
+    directive: (preproc_directive)
+    argument: (preproc_argument)))
+
+================================================================================
+%include takes a string or a name that expands to one
+================================================================================
+
+%include "file.inc"
+%include FILE
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (preproc_line
+    directive: (preproc_directive)
+    argument: (string))
+  (preproc_line
+    directive: (preproc_directive)
+    argument: (identifier)))

@@ -43,9 +43,9 @@ m a=x0 x1, b=2
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (integer)
-        right: (integer))))
+      argument: (argument
+        (integer)
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -58,8 +58,7 @@ m a=x0 x1, b=2
     arguments: (argument_list
       argument: (argument
         (register)
-        (immediate
-          value: (integer)))
+        (integer))
       argument: (integer)))
   (macro_call
     function: (identifier)
@@ -93,8 +92,7 @@ m x0#1
     arguments: (argument_list
       argument: (argument
         (identifier)
-        (unary_expression
-          argument: (identifier)))))
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -104,9 +102,9 @@ m x0#1
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (binary_expression
-        left: (identifier)
-        right: (integer))))
+      argument: (argument
+        (string)
+        (integer))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
@@ -124,7 +122,7 @@ m x0#1
     function: (identifier)
     arguments: (argument_list
       argument: (argument
-        (parenthesized_expression
+        (argument_list
           (identifier))
         (identifier))))
   (macro_call
@@ -132,11 +130,10 @@ m x0#1
     arguments: (argument_list
       argument: (argument
         (register)
-        (immediate
-          value: (integer))))))
+        (integer)))))
 
 ================================================================================
-A colon joins a macro argument, and a memory operand may join blank-separated elements
+A colon joins a macro argument, and only a comma splits bracketed text
 ================================================================================
 
 m a:b
@@ -162,17 +159,16 @@ m [x0, #8]
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (argument
-          (identifier)
-          (identifier)))))
+      argument: (argument
+        (identifier)
+        (identifier))))
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (memory_operand
-        operand: (register)
-        operand: (immediate
-          value: (integer))))))
+      argument: (argument
+        (register))
+      argument: (argument
+        (integer)))))
 
 ================================================================================
 Macro parameters may be separated by blanks, and a default runs to the next comma
@@ -314,4 +310,37 @@ m %function
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (symbol_type))))
+      argument: (argument
+        (identifier)))))
+
+================================================================================
+A parenthesized group is one macro argument, its commas included, as clang reads Darwin
+================================================================================
+
+m (a, b), c
+m x, (a b)
+m x, (1)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument_list
+        (identifier)
+        (identifier))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (identifier)
+        (identifier))))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (argument_list
+        (integer)))))

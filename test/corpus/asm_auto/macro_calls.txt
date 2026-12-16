@@ -40,10 +40,9 @@ add r0, r1 F(x) r2
     operand: (macro_call
       function: (identifier)
       arguments: (argument_list
-        argument: (shift
-          operator: (shift_operator)
-          amount: (immediate
-            value: (integer))))))
+        argument: (argument
+          (identifier)
+          (integer)))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)

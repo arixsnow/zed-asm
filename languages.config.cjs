@@ -45,7 +45,15 @@ const syntaxes = {
 const blocks = [
     { openers: ['MACRO_OPEN'], clauses: [], closer: 'MACRO_CLOSE' },
     {
-        openers: ['IF_OPEN', 'IF_MACRO_OPEN', 'IF_RAW_OPEN'],
+        openers: [
+            'IF_OPEN',
+            'IF_NAME_OPEN',
+            'IF_TEXT_OPEN',
+            'IF_COMPARE_OPEN',
+            'IF_STRINGS_OPEN',
+            'IF_MACRO_OPEN',
+            'IF_RAW_OPEN',
+        ],
         clauses: ['ELSEIF', 'ELSEIF_MACRO', 'ELSEIF_RAW', 'ELSE'],
         closer: 'CONDITIONAL_CLOSE',
     },

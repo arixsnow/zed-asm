@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { runOrThrow } from '../grammars.ts';
-import { bracedBody, withoutComments } from './c-source.ts';
+import { bracedBody, enclosingBlocks, statements, withoutComments } from './c-source.ts';
 import { Signatures } from './roles.ts';
 import {
     Keywords,
@@ -46,6 +46,7 @@ export interface LlvmTables {
     aarch64Conditions: Keywords;
     x86Directives: Keywords;
     aarch64Directives: Keywords;
+    aarch64AppleDirectives: Keywords;
     armDirectives: Keywords;
     x86Registers: Keywords;
     aarch64Registers: Keywords;
@@ -1288,7 +1289,36 @@ function armConditionSwitch(llvm: Project, name: string): string[] {
     return names;
 }
 
-const PLATFORM_PARSERS = ['ELFAsmParser', 'COFFAsmParser', 'DarwinAsmParser'];
+type Handled = [string, string];
+
+const FORMATS = ['ELF', 'COFF', 'MachO'] as const;
+
+type Format = (typeof FORMATS)[number];
+
+const FORMAT_PARSERS: Record<Format, string> = {
+    ELF: 'ELFAsmParser',
+    COFF: 'COFFAsmParser',
+    MachO: 'DarwinAsmParser',
+};
+
+const FORMAT_STREAMERS: Record<Format, string> = {
+    ELF: 'MCELFStreamer',
+    COFF: 'MCWinCOFFStreamer',
+    MachO: 'MCMachOStreamer',
+};
+
+interface Generic {
+    name: string;
+    kind: string;
+    handler: string;
+}
+
+interface Branch {
+    name: string;
+    handler: string;
+    formats: Set<Format>;
+    fallsBack: boolean;
+}
 
 function matchedNames(text: string, pattern: RegExp, what: string): string[] {
     const names = [...text.matchAll(pattern)].map(([, name]) => name.toLowerCase());
@@ -1298,15 +1328,17 @@ function matchedNames(text: string, pattern: RegExp, what: string): string[] {
     return names;
 }
 
-function handlerDirectives(llvm: Project, parser: string): string[] {
+function handlerDirectives(llvm: Project, parser: string): Handled[] {
     const file = `llvm/lib/MC/MCParser/${parser}.cpp`;
     const source = withoutComments(readSource(llvm, file));
-    const names = matchedNames(source, /\baddDirectiveHandler<[^>]*>\(\s*"(\.[^"]+)"\s*\)/g, file);
+    const handled = [
+        ...source.matchAll(/\baddDirectiveHandler<\s*&\w+::(\w+)\s*>\s*\(\s*"(\.[^"]+)"\s*\)/g),
+    ].map(([, handler, name]): Handled => [name.toLowerCase(), `${parser}::${handler}`]);
     const calls = [...source.matchAll(/\baddDirectiveHandler</g)].length;
-    if (names.length !== calls) {
-        throw new Error(`${file}: read ${names.length} of ${calls} addDirectiveHandler calls`);
+    if (handled.length === 0 || handled.length !== calls) {
+        throw new Error(`${file}: read ${handled.length} of ${calls} addDirectiveHandler calls`);
     }
-    return names;
+    return handled;
 }
 
 function returnedName(llvm: Project, functionName: string): string {
@@ -1336,61 +1368,228 @@ export function withoutMasmBlocks(source: string): string {
     return output;
 }
 
-function genericDirectives(llvm: Project): [string, string][] {
+function genericDirectives(llvm: Project): Generic[] {
     const file = 'llvm/lib/MC/MCParser/AsmParser.cpp';
     const source = withoutComments(readSource(llvm, file));
     const statement = /^bool AsmParser::parseStatement\(/m.exec(source);
     if (statement === null) {
         throw new Error(`${file}: no parseStatement`);
     }
-    const rejected = new Set(
-        [
-            ...bracedBody(source, statement.index).matchAll(
-                /((?:case DK_\w+:\s*)+)return (?:TokError|Error)\(/g,
-            ),
-        ]
-            .flatMap(([, cases]) => [...cases.matchAll(/DK_\w+/g)].map(([kind]) => kind)),
-    );
+    const body = bracedBody(source, statement.index);
+    const handlers = new Map<string, string | undefined>();
+    for (
+        const [, cases, branch] of body.matchAll(
+            /((?:case DK_\w+:\s*)+)([\s\S]*?)(?=\bcase DK_|\bdefault:|$)/g,
+        )
+    ) {
+        const call = /^\s*\{?\s*(?:[^;{}]*;\s*)*?return\s+(parse\w+)\s*\(/.exec(branch)?.[1];
+        const rejected = /^\s*return\s+(?:TokError|Error)\(/.test(branch);
+        for (const [kind] of cases.matchAll(/DK_\w+/g)) {
+            handlers.set(kind, rejected ? undefined : (call ?? 'parseStatement'));
+        }
+    }
     const kinds = [...source.matchAll(/\bDirectiveKindMap\["(\.[^"]+)"\]\s*=\s*(DK_\w+);/g)];
     const keys = [...source.matchAll(/\bDirectiveKindMap\["/g)].length;
     if (kinds.length === 0 || kinds.length !== keys) {
         throw new Error(`${file}: read ${kinds.length} of ${keys} DirectiveKindMap entries`);
     }
-    return kinds
-        .filter(([, , kind]) => !rejected.has(kind))
-        .map(([, name, kind]): [string, string] => [name.toLowerCase(), kind]);
+    const directives: Generic[] = [];
+    for (const [, name, kind] of kinds) {
+        const handler = handlers.get(kind);
+        if (handler !== undefined) {
+            directives.push({ name: name.toLowerCase(), kind, handler: `AsmParser::${handler}` });
+        }
+    }
+    return directives;
 }
 
-function targetDirectives(llvm: Project, target: Target): string[] {
-    const file = `llvm/lib/Target/${target}/AsmParser/${target}AsmParser.cpp`;
-    const source = withoutMasmBlocks(withoutComments(readSource(llvm, file)));
-    const exact = new Set([
-        ...[...source.matchAll(/\bIDVal(?:\s*==\s*|\.equals_insensitive\()"(\.[^"]+)"/g)].map((
-            [, name],
-        ) => name),
-        ...[...source.matchAll(/\bIDVal\s*==\s*(\w+)\(\)/g)].map(([, name]) =>
-            returnedName(llvm, name)
+function branchHandler(source: string, from: number, name: string): string {
+    const rest = source.slice(from);
+    const call = /\b([pP]arse\w+)\s*\(/.exec(rest);
+    const branch = /\bif\s*\(/.exec(rest);
+    if (call === null || (branch !== null && branch.index < call.index)) {
+        return `ParseDirective(${name})`;
+    }
+    return call[1];
+}
+
+const MC_PARSERS = new Set(['AsmParser', ...Object.values(FORMAT_PARSERS), 'LFIAsmParser']);
+
+function parserFile(parser: string): string {
+    if (MC_PARSERS.has(parser)) {
+        return `llvm/lib/MC/MCParser/${parser}.cpp`;
+    }
+    const target = parser.replace(/AsmParser$/, '');
+    return `llvm/lib/Target/${target}/AsmParser/${parser}.cpp`;
+}
+
+function onlyRejects(llvm: Project, handler: string): boolean {
+    const [parser, method] = handler.split('::');
+    const file = parserFile(parser);
+    const source = withoutComments(readSource(llvm, file));
+    const found = [
+        ...source.matchAll(
+            new RegExp(
+                `^[ \\t]*(?:bool|ParseStatus)\\s+(?:${parser}::)?${method}\\s*\\([^;{}]*\\)\\s*(?:const\\s*)?(?:override\\s*)?\\{`,
+                'gm',
+            ),
         ),
-        ...[...source.matchAll(/\baddAliasForDirective\(\s*"(\.[^"]+)"/g)].map(([, name]) => name),
-        ...[...source.matchAll(/\bgetIdentifier\(\)\.lower\(\)\s*==\s*"(\.[^"]+)"/g)].map((
-            [, name],
-        ) => name),
-    ]);
-    const prefixes = [...source.matchAll(/\bIDVal\.starts_with\("(\.[^"]+)"\)/g)]
-        .map(([, prefix]) => prefix)
-        .filter((prefix) => ![...exact].some((name) => name !== prefix && name.startsWith(prefix)));
-    const names = [...exact, ...prefixes].map((name) => name.toLowerCase());
-    if (names.length === 0) {
+    ];
+    if (found.length !== 1) {
+        throw new Error(`${file}: ${found.length} definitions of ${handler}`);
+    }
+    const parts = statements(bracedBody(source, found[0].index + found[0][0].length - 1));
+    return parts.length === 1 && /^return\s+(?:TokError|Error)\s*\(/.test(parts[0]);
+}
+
+function truthOf(expression: string, what: string): boolean {
+    const tokens = expression.match(/true|false|!|&&|\|\||\(|\)/g) ?? [];
+    if (tokens.join('') !== expression.replace(/\s+/g, '')) {
+        throw new Error(`${what}: the format guard "${expression}" is not a boolean expression`);
+    }
+    let at = 0;
+    const primary = (): boolean => {
+        const token = tokens[at++];
+        if (token === '!') {
+            return !primary();
+        }
+        if (token === '(') {
+            const value = either();
+            at++;
+            return value;
+        }
+        return token === 'true';
+    };
+    const both = (): boolean => {
+        let value = primary();
+        while (tokens[at] === '&&') {
+            at++;
+            value = primary() && value;
+        }
+        return value;
+    };
+    const either = (): boolean => {
+        let value = both();
+        while (tokens[at] === '||') {
+            at++;
+            value = both() || value;
+        }
+        return value;
+    };
+    return either();
+}
+
+function branchFormats(
+    source: string,
+    position: number,
+    variables: Map<string, Format>,
+    what: string,
+): Set<Format> {
+    let formats = new Set<Format>(FORMATS);
+    if (variables.size === 0) {
+        return formats;
+    }
+    const named = new RegExp(`\\b(?:${[...variables.keys()].join('|')})\\b`);
+    for (const { head, condition } of enclosingBlocks(source, position)) {
+        if (condition === undefined) {
+            if (/\belse$/.test(head)) {
+                throw new Error(`${what}: a directive inside an else block, past a format guard`);
+            }
+            continue;
+        }
+        if (!/\bif$/.test(head) || !named.test(condition)) {
+            continue;
+        }
+        const admitted = new Set<Format>();
+        for (const format of FORMATS) {
+            const expression = condition.replace(/\b\w+\b/g, (word) => {
+                const variable = variables.get(word);
+                return variable === undefined ? word : String(variable === format);
+            });
+            if (truthOf(expression, what)) {
+                admitted.add(format);
+            }
+        }
+        formats = new Set([...formats].filter((format) => admitted.has(format)));
+    }
+    return formats;
+}
+
+export function targetBranches(llvm: Project, target: Target): Branch[] {
+    const file = `llvm/lib/Target/${target}/AsmParser/${target}AsmParser.cpp`;
+    const parser = `${target}AsmParser`;
+    const source = withoutMasmBlocks(withoutComments(readSource(llvm, file)));
+    const variables = new Map<string, Format>();
+    for (
+        const [, variable, format] of source.matchAll(
+            /\bbool\s+(\w+)\s*=\s*Format\s*==\s*MCContext::Is(\w+)\s*;/g,
+        )
+    ) {
+        if ((FORMATS as readonly string[]).includes(format)) {
+            variables.set(variable, format as Format);
+        }
+    }
+    const branches = new Map<string, Branch>();
+    const add = (name: string, end: number) => {
+        const key = name.toLowerCase();
+        if (branches.has(key)) {
+            return;
+        }
+        branches.set(key, {
+            name: key,
+            handler: `${parser}::${branchHandler(source, end, key)}`,
+            formats: branchFormats(source, end, variables, `${file}: ${name}`),
+            fallsBack: /^\s*\)*\s*return\s+\w+\s*\(/.test(source.slice(end)),
+        });
+    };
+    const exact =
+        /\bIDVal(?:\s*==\s*|\.equals_insensitive\()"(\.[^"]+)"|\bgetIdentifier\(\)\.lower\(\)\s*==\s*"(\.[^"]+)"/g;
+    for (const match of source.matchAll(exact)) {
+        add(match[1] ?? match[2], match.index + match[0].length);
+    }
+    for (const match of source.matchAll(/\bIDVal\s*==\s*(\w+)\(\)/g)) {
+        add(returnedName(llvm, match[1]), match.index + match[0].length);
+    }
+    for (const match of source.matchAll(/\bIDVal\.starts_with\("(\.[^"]+)"\)/g)) {
+        const prefix = match[1];
+        if (![...branches.keys()].some((name) => name !== prefix && name.startsWith(prefix))) {
+            add(prefix, match.index + match[0].length);
+        }
+    }
+    if (branches.size === 0) {
         throw new Error(`${file}: no directive names`);
     }
-    return names;
+    return [...branches.values()];
+}
+
+function targetAliases(llvm: Project, target: Target, generic: Generic[]): Generic[] {
+    const file = `llvm/lib/Target/${target}/AsmParser/${target}AsmParser.cpp`;
+    const source = withoutComments(readSource(llvm, file));
+    return [
+        ...source.matchAll(/\baddAliasForDirective\(\s*"(\.[^"]+)",\s*"(\.[^"]+)"/g),
+    ].map(([, alias, aliased]) => {
+        const found = generic.find(({ name }) => name === aliased.toLowerCase());
+        if (found === undefined) {
+            throw new Error(`${file}: ${alias} aliases ${aliased}, which is not generic`);
+        }
+        return { ...found, name: alias.toLowerCase() };
+    });
+}
+
+function lfiFormats(llvm: Project): Format[] {
+    return FORMATS.filter((format) =>
+        /\bisLFI\(\)/.test(
+            withoutComments(readSource(llvm, `llvm/lib/MC/${FORMAT_STREAMERS[format]}.cpp`)),
+        )
+    );
 }
 
 function directivesOf(
     llvm: Project,
     target: Target,
-    generic: [string, string][],
-    platform: string[],
+    generic: Generic[],
+    parsers: Record<Format, Handled[]>,
+    formats: readonly Format[],
 ): Keywords {
     const lfi = existsSync(
         join(
@@ -1403,13 +1602,52 @@ function directivesOf(
             `${target}MCLFIRewriter.cpp`,
         ),
     );
-    const directives = keywordsOf([
-        ...platform,
-        ...targetDirectives(llvm, target),
-        ...(lfi ? handlerDirectives(llvm, 'LFIAsmParser') : []),
-    ]);
-    for (const [name, kind] of generic) {
-        directives.add(name, `llvm:${kind}`);
+    const extension = lfi ? handlerDirectives(llvm, 'LFIAsmParser') : [];
+    const extended = lfi ? lfiFormats(llvm) : [];
+    const branches = targetBranches(llvm, target);
+    const common = [...generic, ...targetAliases(llvm, target, generic)];
+    const rejected = new Map<string, boolean>();
+    const rejects = (handler: string) => {
+        const known = rejected.get(handler);
+        if (known !== undefined) {
+            return known;
+        }
+        const answer = onlyRejects(llvm, handler);
+        rejected.set(handler, answer);
+        return answer;
+    };
+    const directives = new Keywords();
+    for (const format of formats) {
+        const platform = [
+            ...parsers[format],
+            ...(extended.includes(format) ? extension : []),
+        ];
+        const names = new Set([
+            ...branches.filter((branch) => branch.formats.has(format)).map(({ name }) => name),
+            ...platform.map(([name]) => name),
+            ...common.map(({ name }) => name),
+        ]);
+        for (const name of names) {
+            const handlers: string[] = [];
+            const branch = branches.find((found) =>
+                found.name === name && found.formats.has(format)
+            );
+            if (branch !== undefined) {
+                handlers.push(branch.handler);
+            }
+            if (branch === undefined || branch.fallsBack) {
+                const handled = platform.find(([found]) => found === name);
+                const shared = common.find((found) => found.name === name);
+                if (handled !== undefined) {
+                    handlers.push(handled[1]);
+                } else if (shared !== undefined) {
+                    handlers.push(`${shared.handler}(${shared.kind})`);
+                }
+            }
+            if (!handlers.some((handler) => rejects(handler.replace(/\(.*\)$/, '')))) {
+                directives.add(name, ...handlers.map((handler) => `llvm:handler:${handler}`));
+            }
+        }
     }
     return directives;
 }
@@ -1425,7 +1663,9 @@ export function readLlvm(llvm: Project): LlvmTables {
         'llvm/lib/Target/AArch64/AsmParser/AArch64AsmParser.cpp',
     );
     const generic = genericDirectives(llvm);
-    const platform = PLATFORM_PARSERS.flatMap((parser) => handlerDirectives(llvm, parser));
+    const parsers = Object.fromEntries(
+        FORMATS.map((format) => [format, handlerDirectives(llvm, FORMAT_PARSERS[format])]),
+    ) as Record<Format, Handled[]>;
     const x86Registers = indexedRegisters([
         ...matcherRegisters(inc.X86, 'MatchRegisterName'),
         ...x86RegisterAliases(llvm),
@@ -1437,9 +1677,10 @@ export function readLlvm(llvm: Project): LlvmTables {
         x86Registers.add(name, 'llvm:VK1');
     }
     return {
-        x86Directives: directivesOf(llvm, 'X86', generic, platform),
-        aarch64Directives: directivesOf(llvm, 'AArch64', generic, platform),
-        armDirectives: directivesOf(llvm, 'ARM', generic, platform),
+        x86Directives: directivesOf(llvm, 'X86', generic, parsers, FORMATS),
+        aarch64Directives: directivesOf(llvm, 'AArch64', generic, parsers, ['ELF', 'COFF']),
+        aarch64AppleDirectives: directivesOf(llvm, 'AArch64', generic, parsers, ['MachO']),
+        armDirectives: directivesOf(llvm, 'ARM', generic, parsers, ['ELF', 'COFF']),
         x86Registers,
         x86EncodingSuffixes: x86EncodingSuffixes(llvm),
         x86SyntaxWords: x86SyntaxWords(llvm),

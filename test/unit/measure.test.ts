@@ -3,7 +3,13 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 
-import { median, readParseTiming, readQueryTime } from '../../scripts/lib/measure.ts';
+import {
+    instructionsFromCallgrind,
+    median,
+    readParseTiming,
+    readQueryTime,
+} from '../../scripts/lib/measure.ts';
+import { assertThrowsIncluding } from '../lib/assert.ts';
 
 function assertAlmostEquals(actual: number, expected: number): void {
     const tolerance = Math.abs(expected * 1e-7);
@@ -38,4 +44,20 @@ test('readQueryTime reads the execution time tree-sitter prints last, in millise
     assertAlmostEquals(readQueryTime('.build/q.s\n3.470123107s\n') ?? Number.NaN, 3470.123107);
     assertAlmostEquals(readQueryTime('.build/q.s\n850ns\n') ?? Number.NaN, 0.00085);
     assert.deepStrictEqual(readQueryTime('Error: Query compilation failed\n'), undefined);
+});
+
+test('instructionsFromCallgrind reads the Ir total, with and without the cache events', () => {
+    assert.deepStrictEqual(
+        instructionsFromCallgrind('events: Ir\nsummary: 277538457\n'),
+        277538457,
+    );
+    assert.deepStrictEqual(
+        instructionsFromCallgrind('events: Ir Dr Dw\nsummary: 100 20 3\n'),
+        100,
+    );
+    assertThrowsIncluding(
+        () => instructionsFromCallgrind('events: Dr\nsummary: 1\n'),
+        'has no Ir event',
+    );
+    assertThrowsIncluding(() => instructionsFromCallgrind(''), 'no events or summary line');
 });

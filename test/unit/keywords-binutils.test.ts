@@ -12,13 +12,18 @@ import {
     armShifts,
     armSignature,
     armSuffixRelocations,
+    configureDefines,
+    extraUnits,
+    gasBuilds,
     globMatches,
     machoSectionTypes,
-    objectFormats,
+    onlyRejects,
+    passesTargetCheck,
     pseudoOps,
     scrubberBase,
     scrubberSymbols,
     shellCaseArms,
+    targetKinds,
     unescapeC,
     x86Decorators,
     x86DefaultFlags,
@@ -655,83 +660,216 @@ test('globMatches takes the whole word and shell wildcards only', () => {
 
 const CONFIGURE = 'gas/configure.tgt';
 
-function formats(scratch: string, arms: string, cpu: string): Set<string> {
-    return objectFormats(
-        sourceTree(`binutils-formats-${scratch}`, {
+function builds(scratch: string, arms: string, cpu: string) {
+    return gasBuilds(
+        sourceTree(`binutils-builds-${scratch}`, {
             [CONFIGURE]: `# A comment\ncase \${generic_target} in\n${arms}esac\n`,
         }),
         cpu,
     );
 }
 
-test('objectFormats reads the formats of a cpu, leaving the any-cpu arms out', () => {
+test('gasBuilds reads the format and environment of each build, leaving the any-cpu arms out', () => {
     const arms = `  arm-*-elf*)      fmt=elf ;;
   arm-*-pe*)       fmt=coff em=pe ;;
+  arm-*-wince)     fmt=coff em=wince-pe ;;
   aarch64-*-*)     fmt=macho
     case x in
       y) ;;
     esac ;;
+  arm-*-bsd*)      fmt=aout em=386bsd ;;
   *-*-other*)      fmt=aout ;;
 `;
-    assert.deepStrictEqual(formats('arm', arms, 'arm'), new Set(['elf', 'coff']));
-    assert.deepStrictEqual(formats('aarch64', arms, 'aarch64'), new Set(['macho']));
+    assert.deepStrictEqual(builds('arm', arms, 'arm'), [
+        { format: 'elf', environment: 'generic' },
+        { format: 'coff', environment: 'pe' },
+        { format: 'coff', environment: 'wince-pe' },
+    ]);
+    assert.deepStrictEqual(builds('aarch64', arms, 'aarch64'), [
+        { format: 'macho', environment: 'generic' },
+    ]);
 });
 
-test('objectFormats stops on a cpu without a format and on ECOFF', () => {
+test('gasBuilds stops on a cpu without a format and on ECOFF', () => {
     assertThrowsIncluding(
-        () => formats('none', '  arm-*-*)  fmt=elf ;;\n', 'x86'),
+        () => builds('none', '  arm-*-*)  fmt=elf ;;\n', 'x86'),
         'no object format for x86',
     );
     assertThrowsIncluding(
-        () => formats('ecoff', '  arm-*-*)  fmt=ecoff ;;\n', 'arm'),
+        () => builds('ecoff', '  arm-*-*)  fmt=ecoff ;;\n', 'arm'),
         'arm builds ECOFF',
     );
     assertThrowsIncluding(
-        () => formats('multi', '  arm-*-*)  fmt=multi ;;\n', 'arm'),
+        () => builds('multi', '  arm-*-*)  fmt=multi ;;\n', 'arm'),
         'arm builds ECOFF',
     );
 });
 
-const PSEUDO_FILE = 'gas/config/tc-x.c';
+test('configureDefines reads the defines of one format and cpu', () => {
+    const tree = sourceTree('binutils-defines', {
+        'gas/configure.ac': `case \${obj_format} in
+  coff)
+    case \${target_cpu_type} in
+      i386) AC_DEFINE(I386COFF, 1, [Using i386 COFF?]) ;;
+      arm) AC_DEFINE(ARMCOFF, 1, [Using ARM COFF?]) ;;
+    esac
+    ;;
+  elf)
+    case \${target_cpu_type} in
+      *) ;;
+    esac
+    ;;
+esac
+`,
+    });
+    assert.deepStrictEqual(configureDefines(tree, 'i386', 'coff'), ['I386COFF']);
+    assert.deepStrictEqual(configureDefines(tree, 'i386', 'elf'), []);
+});
+
+test('extraUnits reads the objects a cpu links and stops on one without C source', () => {
+    const tree = sourceTree('binutils-extra', {
+        'gas/configure.ac': `    case \${cpu_type} in
+      aarch64* | arm*)
+\tfor f in config/obj-elf-attr.o; do
+\t  case " $extra_objects " in
+\t    *" $f "*) ;;
+\t    *) extra_objects="$extra_objects $f" ;;
+\t  esac
+\tdone
+\t;;
+    esac
+    case \${cpu_type} in
+      m68k)
+\tf=config/m68k-parse.o
+\tcase " $extra_objects " in
+\t  *" $f "*) ;;
+\t  *) extra_objects="$extra_objects $f" ;;
+\tesac
+\t;;
+    esac
+`,
+        'gas/config/obj-elf-attr.c': '\n',
+    });
+    assert.deepStrictEqual(extraUnits(tree, 'arm'), ['gas/config/obj-elf-attr.c']);
+    assert.deepStrictEqual(extraUnits(tree, 'i386'), []);
+    assertThrowsIncluding(
+        () => extraUnits(tree, 'm68k'),
+        'm68k links config/m68k-parse.o, which has no C source',
+    );
+});
+
 const PSEUDO_TABLE = `
-const pseudo_typeS md_pseudo_table[] =
+static const pseudo_typeS md_pseudo_table[] =
 {
-#ifdef X
   {"word", cons, 2},
-#endif
-  // A comment
-  SEH_CMDS
+  {"seh", s_seh, 1},
   {"skip" "x", s_space, 0},
   {NULL, NULL, 0}
 };
 `;
 
-test('pseudoOps reads each row, expanding macros and leaving preprocessor lines out', () => {
-    const tree = sourceTree('binutils-pseudo', { [PSEUDO_FILE]: PSEUDO_TABLE });
-    assert.deepStrictEqual(
-        pseudoOps(
-            tree,
-            PSEUDO_FILE,
-            'md_pseudo_table',
-            new Map([['SEH_CMDS', '{"seh", s_seh, 1},']]),
-        ),
-        [
-            { name: 'word', handler: 'cons', argument: '2' },
-            { name: 'seh', handler: 's_seh', argument: '1' },
-            { name: 'skipx', handler: 's_space', argument: '0' },
-        ],
+test('pseudoOps reads each row of the one table definition', () => {
+    assert.deepStrictEqual(pseudoOps(PSEUDO_TABLE, 'md_pseudo_table', 'tc-x.c'), [
+        { name: 'word', handler: 'cons', argument: '2' },
+        { name: 'seh', handler: 's_seh', argument: '1' },
+        { name: 'skipx', handler: 's_space', argument: '0' },
+    ]);
+});
+
+test('pseudoOps stops on a missing or repeated table and on a row it cannot read', () => {
+    assertThrowsIncluding(
+        () => pseudoOps(PSEUDO_TABLE, 'other', 'tc-x.c'),
+        'tc-x.c: 0 definitions of other',
+    );
+    assertThrowsIncluding(
+        () => pseudoOps(PSEUDO_TABLE + PSEUDO_TABLE, 'md_pseudo_table', 'tc-x.c'),
+        'tc-x.c: 2 definitions of md_pseudo_table',
+    );
+    assertThrowsIncluding(
+        () =>
+            pseudoOps(
+                'const pseudo_typeS md_pseudo_table[] =\n{\n  {"word", cons},\n};\n',
+                'md_pseudo_table',
+                'tc-x.c',
+            ),
+        'is not a name, a handler and an argument',
     );
 });
 
-test('pseudoOps stops on a missing table or a row it cannot read', () => {
-    const tree = sourceTree('binutils-pseudo-bad', {
-        [PSEUDO_FILE]: 'const pseudo_typeS md_pseudo_table[] =\n{\n  {"word", cons},\n};\n',
-    });
-    assertThrowsIncluding(() => pseudoOps(tree, PSEUDO_FILE, 'other'), 'no other');
-    assertThrowsIncluding(
-        () => pseudoOps(tree, PSEUDO_FILE, 'md_pseudo_table'),
-        'is not a name, a handler and an argument',
+test('onlyRejects finds a handler that reports an error and skips the line', () => {
+    assert.strictEqual(
+        onlyRejects(' as_bad (("not supported; here")); ignore_rest_of_line (); '),
+        true,
     );
+    assert.strictEqual(onlyRejects(' as_bad (("x")); demand_empty_rest_of_line (); '), false);
+    assert.strictEqual(onlyRejects(' as_bad (("x")); '), false);
+    assert.strictEqual(onlyRejects(' int x; as_bad (("x")); ignore_rest_of_line (); '), false);
+});
+
+const KINDS = `
+static seh_kind
+seh_get_target_kind (void)
+{
+  if (!stdoutput)
+    return seh_kind_unknown;
+  switch (bfd_get_arch (stdoutput))
+    {
+    case bfd_arch_aarch64:
+    case bfd_arch_arm:
+      return seh_kind_arm;
+    case bfd_arch_i386:
+      switch (bfd_get_mach (stdoutput))
+\t{
+\tcase bfd_mach_x86_64:
+\t  return seh_kind_x64;
+\tdefault:
+\t  break;
+\t}
+    case bfd_arch_mips:
+      return seh_kind_mips;
+    default:
+      break;
+    }
+  return seh_kind_unknown;
+}
+
+static int
+verify_target (const char *directive)
+{
+  if (seh_get_target_kind () == seh_kind_unknown)
+    return 0;
+  return 1;
+}
+`;
+
+test('targetKinds follows each case of seh_get_target_kind, falling through', () => {
+    assert.deepStrictEqual(targetKinds(KINDS, ['bfd_arch_arm'], 'x'), new Set(['seh_kind_arm']));
+    assert.deepStrictEqual(
+        targetKinds(KINDS, ['bfd_arch_i386', 'bfd_arch_iamcu'], 'x'),
+        new Set(['seh_kind_x64', 'seh_kind_mips', 'seh_kind_unknown']),
+    );
+    assertThrowsIncluding(
+        () =>
+            targetKinds(
+                KINDS.replace('return seh_kind_arm;', 'if (x) return seh_kind_arm;'),
+                ['bfd_arch_arm'],
+                'x',
+            ),
+        'seh_get_target_kind branches with if in a case',
+    );
+});
+
+test('passesTargetCheck admits a handler only where its SEH kind is reachable', () => {
+    const arm = () => new Set(['seh_kind_arm']);
+    const unknown = () => new Set(['seh_kind_unknown']);
+    const pushreg = ' if (!verify_context_and_target (".seh_pushreg", seh_kind_x64)) return; ';
+    const narrow = ' if (!verify_context_and_target ((w ? ".seh_32" : ".seh_no32"), seh_kind_arm))';
+    const proc = ' if (!verify_target (".seh_proc")) return; ';
+    assert.strictEqual(passesTargetCheck(KINDS, pushreg, arm, 'x'), false);
+    assert.strictEqual(passesTargetCheck(KINDS, `${narrow} return; `, arm, 'x'), true);
+    assert.strictEqual(passesTargetCheck(KINDS, proc, unknown, 'x'), false);
+    assert.strictEqual(passesTargetCheck(KINDS, proc, arm, 'x'), true);
+    assert.strictEqual(passesTargetCheck(KINDS, ' expression (&e); ', unknown, 'x'), true);
 });
 
 test('unescapeC reads named and octal escapes and stops on any other', () => {

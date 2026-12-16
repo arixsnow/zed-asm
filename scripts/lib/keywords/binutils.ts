@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT
 
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 
 import { runOrThrow } from '../grammars.ts';
 import {
     bracedBody,
     initializerElements,
     leadingString,
+    statements,
     withoutComments,
     withoutPreprocessorLines,
 } from './c-source.ts';
@@ -821,18 +822,11 @@ export function armSuffixRelocations(binutils: Project): Keywords {
     );
 }
 
-function functionBody(source: string, name: string, what: string): string {
-    return section(source, new RegExp(`^${name} \\([^)]*\\)\\s*\\{`, 'm'), /^\}/m, what);
-}
-
 export function machoSectionTypes(binutils: Project): Keywords {
     const file = 'bfd/mach-o.c';
     const source = withoutComments(readSource(binutils, file));
-    if (
-        !/\bif \(strcmp \(x->name, name\) == 0\)/.test(
-            functionBody(source, 'bfd_mach_o_get_section_type_from_name', 'lookup'),
-        )
-    ) {
+    const lookup = functionBody(source, 'bfd_mach_o_get_section_type_from_name');
+    if (lookup === undefined || !/\bif \(strcmp \(x->name, name\) == 0\)/.test(lookup)) {
         throw new Error(`${file}: section types are no longer looked up as written`);
     }
     return writtenNames(
@@ -1145,6 +1139,34 @@ export function shellCaseArms(text: string, what: string): ShellArm[] {
     return arms;
 }
 
+function shellCaseBodies(text: string, variable: string, what: string): string[] {
+    const bodies: string[] = [];
+    for (const start of text.matchAll(new RegExp(`\\bcase \\$\\{${variable}\\} in\\b`, 'g'))) {
+        const tokens = /\bcase\b|\besac\b/g;
+        tokens.lastIndex = start.index + start[0].length;
+        let depth = 0;
+        let end = -1;
+        for (let token = tokens.exec(text); token !== null; token = tokens.exec(text)) {
+            if (token[0] === 'case') {
+                depth++;
+            } else if (depth === 0) {
+                end = token.index;
+                break;
+            } else {
+                depth--;
+            }
+        }
+        if (end === -1) {
+            throw new Error(`${what}: a case \${${variable}} does not end`);
+        }
+        bodies.push(text.slice(start.index + start[0].length, end));
+    }
+    if (bodies.length === 0) {
+        throw new Error(`${what}: no case \${${variable}}`);
+    }
+    return bodies;
+}
+
 export function globMatches(glob: string, word: string): boolean {
     const pattern = glob
         .replace(/[.+^${}()|\\]/g, '\\$&')
@@ -1154,10 +1176,17 @@ export function globMatches(glob: string, word: string): boolean {
     return new RegExp(`^${pattern}$`).test(word);
 }
 
-export function objectFormats(binutils: Project, cpuType: string): Set<string> {
+export interface GasBuild {
+    format: string;
+    environment: string;
+}
+
+const FORMATS_LEFT_OUT = new Set(['aout']);
+
+export function gasBuilds(binutils: Project, cpuType: string): GasBuild[] {
     const what = 'the generic_target case in gas/configure.tgt';
     const text = readSource(binutils, 'gas/configure.tgt').replace(/^[ \t]*#.*$/gm, '');
-    const formats = new Set<string>();
+    const builds = new Map<string, GasBuild>();
     for (
         const arm of shellCaseArms(
             section(text, /^case \$\{generic_target\} in$/m, /^esac$/m, what),
@@ -1166,20 +1195,28 @@ export function objectFormats(binutils: Project, cpuType: string): Set<string> {
     ) {
         const cpus = arm.patterns.map((pattern) => pattern.split('-')[0]);
         if (cpus.some((cpu) => cpu !== '*' && globMatches(cpu, cpuType))) {
-            for (const [, format] of arm.body.matchAll(/\bfmt=(\w+)/g)) {
-                formats.add(format);
+            for (
+                const [, format, environment = 'generic'] of arm.body.matchAll(
+                    /\bfmt=(\w+)(?:[ \t]+em=([\w-]+))?/g,
+                )
+            ) {
+                if (!FORMATS_LEFT_OUT.has(format)) {
+                    builds.set(`${format} ${environment}`, { format, environment });
+                }
             }
         }
     }
-    if (formats.size === 0) {
+    if (builds.size === 0) {
         throw new Error(`${what}: no object format for ${cpuType}`);
     }
-    if (formats.has('ecoff') || formats.has('multi')) {
-        throw new Error(
-            `${what}: ${cpuType} builds ECOFF, which inserts the ECOFF debugging pseudo-ops`,
-        );
+    for (const { format } of builds.values()) {
+        if (format === 'ecoff' || format === 'multi') {
+            throw new Error(
+                `${what}: ${cpuType} builds ECOFF, which inserts the ECOFF debugging pseudo-ops`,
+            );
+        }
     }
-    return formats;
+    return [...builds.values()];
 }
 
 function formatTables(binutils: Project, format: string): string[] {
@@ -1197,34 +1234,290 @@ function formatTables(binutils: Project, format: string): string[] {
     return tables;
 }
 
-function definedMacros(text: string): Set<string> {
-    return new Set([...text.matchAll(/^[ \t]*#[ \t]*define[ \t]+(\w+)/gm)].map(([, name]) => name));
+export function configureDefines(binutils: Project, cpuType: string, format: string): string[] {
+    const what = 'the obj_format case in gas/configure.ac';
+    const block = section(
+        readSource(binutils, 'gas/configure.ac'),
+        /^case \$\{obj_format\} in$/m,
+        /^esac$/m,
+        what,
+    );
+    const defines: string[] = [];
+    for (const arm of shellCaseArms(block, what)) {
+        if (!arm.patterns.some((pattern) => globMatches(pattern, format))) {
+            continue;
+        }
+        const cpuCase = /\bcase \$\{target_cpu_type\} in\n([\s\S]*?)\n[ \t]*esac\b/.exec(arm.body);
+        if (cpuCase === null) {
+            throw new Error(`${what}: the ${format} arm has no target_cpu_type case`);
+        }
+        for (const cpuArm of shellCaseArms(cpuCase[1], what)) {
+            if (cpuArm.patterns.some((pattern) => globMatches(pattern, cpuType))) {
+                defines.push(
+                    ...[...cpuArm.body.matchAll(/\bAC_DEFINE\((\w+)/g)].map(([, name]) => name),
+                );
+            }
+        }
+    }
+    return defines;
 }
 
-function macroBody(binutils: Project, file: string, name: string): string {
-    const definition = macroDefinition(withoutComments(readSource(binutils, file)), name, file);
-    return definition.replace(/\\\n/g, ' ').replace(new RegExp(`^#define ${name}`), '');
+const GENERATED_HEADERS = ['bfdver.h'];
+
+function preprocessedSource(
+    binutils: Project,
+    cpuType: string,
+    build: GasBuild,
+    file: string,
+): string {
+    const work = join(
+        workDirectory('binutils'),
+        `build-${cpuType}-${build.format}-${build.environment}`,
+    );
+    const headers = join(work, 'generated');
+    mkdirSync(headers, { recursive: true });
+    const config = configureDefines(binutils, cpuType, build.format)
+        .map((name) => `#define ${name} 1`);
+    const contents = new Map<string, string>([
+        ['targ-cpu.h', `#include "tc-${cpuType}.h"`],
+        ['obj-format.h', `#include "obj-${build.format}.h"`],
+        ['targ-env.h', `#include "te-${build.environment}.h"`],
+        ['itbl-cpu.h', ''],
+        ['config.h', config.join('\n')],
+        ['bfd.h', '#define BFD64 1'],
+        ...GENERATED_HEADERS.map((name): [string, string] => [name, '']),
+    ]);
+    for (const [name, text] of contents) {
+        writeFileSync(join(headers, name), `${text}\n`);
+    }
+    const output = join(work, `${file.replace(/\W/g, '-')}.i`);
+    runOrThrow('gcc', [
+        '-E',
+        '-I',
+        headers,
+        '-I',
+        join(binutils.path, 'gas'),
+        '-I',
+        join(binutils.path, 'gas', 'config'),
+        '-I',
+        binutils.path,
+        '-I',
+        join(binutils.path, 'include'),
+        '-I',
+        join(binutils.path, 'bfd'),
+        join(binutils.path, file),
+        '-o',
+        output,
+    ]);
+    return readFileSync(output, 'utf8');
 }
 
-function coffMacros(binutils: Project, cpuType: string): Map<string, string> {
-    const target = /^#define (TC_\w+) 1$/m.exec(readSource(binutils, `gas/config/tc-${cpuType}.h`));
-    if (target === null) {
-        throw new Error(`gas/config/tc-${cpuType}.h: no TC_ macro`);
+function definitions(name: string): RegExp {
+    return new RegExp(
+        `^(?:[A-Za-z_][\\w \\t*]*[ \\t*])?(${name})[ \\t]*\\([^;{}]*\\)\\s*\\{`,
+        'gm',
+    );
+}
+
+function functionBody(source: string, name: string): string | undefined {
+    const found = [...source.matchAll(definitions(name))];
+    if (found.length > 1) {
+        throw new Error(`${name} is defined ${found.length} times in one translation unit`);
     }
-    const coffHeader = new RegExp(`^#ifdef ${target[1]}\\s*\\n#include "(coff/[\\w-]+\\.h)"`, 'm')
-        .exec(readSource(binutils, 'gas/config/obj-coff.h'));
-    if (coffHeader === null) {
-        throw new Error(`gas/config/obj-coff.h: no COFF header for ${target[1]}`);
+    return found.length === 0
+        ? undefined
+        : bracedBody(source, found[0].index + found[0][0].length - 1);
+}
+
+const LINE_MARKERS = /^# \d+ "([^"]*)".*$/gm;
+
+interface Unit {
+    text: string;
+    plain: string;
+    markers: [number, string][];
+}
+
+function unitOf(text: string): Unit {
+    return {
+        text,
+        plain: text.replace(LINE_MARKERS, ''),
+        markers: [...text.matchAll(LINE_MARKERS)].map((
+            marker,
+        ): [number, string] => [marker.index, basename(marker[1])]),
+    };
+}
+
+interface Definition {
+    unit: Unit;
+    file: string;
+    body: string;
+}
+
+function compiledDefinition(unit: Unit, name: string): Definition | undefined {
+    const found = [...unit.text.matchAll(definitions(name))];
+    if (found.length > 1) {
+        throw new Error(`${name} is defined ${found.length} times in one translation unit`);
     }
-    const coffDefines = definedMacros(readSource(binutils, `include/${coffHeader[1]}`));
-    const choice =
-        /^#if defined \((\w+)\)\s*\n#include "([\w-]+)\.c"\s*\n#else\s*\n#include "([\w-]+)\.c"/m
-            .exec(readSource(binutils, 'gas/config/obj-coff.c'));
-    if (choice === null) {
-        throw new Error('gas/config/obj-coff.c: no SEH source choice');
+    if (found.length === 0) {
+        return undefined;
     }
-    const seh = coffDefines.has(choice[1]) ? choice[2] : choice[3];
-    return new Map([['SEH_CMDS', macroBody(binutils, `gas/config/${seh}.h`, 'SEH_CMDS')]]);
+    const at = found[0].index;
+    const file = unit.markers.findLast(([index]) => index < at)?.[1];
+    if (file === undefined) {
+        throw new Error(`${name}: no line marker before its definition`);
+    }
+    return {
+        unit,
+        file,
+        body: bracedBody(unit.text, at + found[0][0].length - 1).replace(LINE_MARKERS, ''),
+    };
+}
+
+function makeVariable(text: string, name: string, what: string): string[] {
+    const found = new RegExp(`^${name}[ \\t]*=((?:.*\\\\\\n)*.*)$`, 'm').exec(text);
+    if (found === null) {
+        throw new Error(`${what}: no ${name}`);
+    }
+    return found[1].replace(/\\\n/g, ' ').split(/\s+/).filter((file) => file !== '');
+}
+
+export function extraUnits(binutils: Project, cpuType: string): string[] {
+    const what = 'the cpu_type cases in gas/configure.ac';
+    const text = readSource(binutils, 'gas/configure.ac').replace(/^[ \t]*#.*$/gm, '');
+    const objects = shellCaseBodies(text, 'cpu_type', what)
+        .flatMap((body) => shellCaseArms(body, what))
+        .filter((arm) =>
+            /\bextra_objects=/.test(arm.body) &&
+            arm.patterns.some((pattern) => globMatches(pattern, cpuType))
+        )
+        .flatMap((arm) => [
+            ...[...arm.body.matchAll(/\bfor f in ([^;\n]+);/g)].flatMap(([, list]) =>
+                list.trim().split(/\s+/)
+            ),
+            ...[...arm.body.matchAll(/\bf=(\S+)/g)].map(([, object]) => object),
+        ]);
+    return objects.map((object) => {
+        const file = `gas/${object.replace(/\.o$/, '.c')}`;
+        if (!object.endsWith('.o') || !existsSync(join(binutils.path, file))) {
+            throw new Error(`${what}: ${cpuType} links ${object}, which has no C source`);
+        }
+        return file;
+    });
+}
+
+export function onlyRejects(body: string): boolean {
+    const parts = statements(body);
+    return parts.length === 2 && /^as_bad\s*\(/.test(parts[0]) &&
+        /^ignore_rest_of_line\s*\(\s*\)$/.test(parts[1]);
+}
+
+function targetArchitectures(binutils: Project, cpuType: string): string[] {
+    const file = `gas/config/tc-${cpuType}.h`;
+    const value = /^#define[ \t]+TARGET_ARCH[ \t]+(.+)$/m
+        .exec(withoutComments(readSource(binutils, file)))?.[1].trim();
+    if (value === undefined) {
+        throw new Error(`${file}: no TARGET_ARCH`);
+    }
+    if (/^bfd_arch_\w+$/.test(value)) {
+        return [value];
+    }
+    const call = /^\(\s*(\w+)\s*\(\s*\)\s*\)$/.exec(value);
+    const body = call === null ? undefined : functionBody(
+        withoutComments(readSource(binutils, `gas/config/tc-${cpuType}.c`)),
+        call[1],
+    );
+    const returned = [...(body ?? '').matchAll(/\breturn\s+(bfd_arch_\w+)\s*;/g)]
+        .map(([, architecture]) => architecture);
+    if (returned.length === 0) {
+        throw new Error(`${file}: TARGET_ARCH ${value} names no architecture`);
+    }
+    return returned;
+}
+
+const KIND_FUNCTION = 'seh_get_target_kind';
+const KIND_CHECK = 'verify_context_and_target';
+const KNOWN_KIND_CHECK = 'verify_target';
+
+function reachedKinds(cases: string, from: number, after: string, what: string): string[] {
+    const kinds: string[] = [];
+    const blocks: boolean[] = [];
+    let breakable = false;
+    for (
+        const token of cases.slice(from).matchAll(
+            /[{}]|\b(?:switch|for|while|do)\b|\b(?:if|else|goto)\b|\breturn\s+(\w+)\s*;|\bbreak\s*;/g,
+        )
+    ) {
+        const [text, kind] = token;
+        if (text === '{') {
+            blocks.push(breakable);
+            breakable = false;
+        } else if (text === '}') {
+            blocks.pop();
+        } else if (/^(?:switch|for|while|do)$/.test(text)) {
+            breakable = true;
+        } else if (/^(?:if|else|goto)$/.test(text)) {
+            if (blocks.length === 0) {
+                throw new Error(`${what}: ${KIND_FUNCTION} branches with ${text} in a case`);
+            }
+        } else if (kind !== undefined) {
+            kinds.push(kind);
+            if (blocks.length === 0) {
+                return kinds;
+            }
+        } else if (!blocks.some((block) => block)) {
+            return [...kinds, after];
+        }
+    }
+    return [...kinds, after];
+}
+
+export function targetKinds(source: string, architectures: string[], what: string): Set<string> {
+    const body = functionBody(source, KIND_FUNCTION);
+    const open = body?.search(/\bswitch\b/) ?? -1;
+    if (body === undefined || open === -1) {
+        throw new Error(`${what}: no switch in ${KIND_FUNCTION}`);
+    }
+    const cases = bracedBody(body, open);
+    const after = /\breturn\s+(\w+)\s*;/
+        .exec(body.slice(body.indexOf('{', open) + cases.length + 2))?.[1];
+    if (after === undefined) {
+        throw new Error(`${what}: ${KIND_FUNCTION} returns nothing after its switch`);
+    }
+    const kinds = new Set<string>();
+    for (const architecture of architectures) {
+        const label = new RegExp(`\\bcase\\s+${architecture}\\s*:`).exec(cases) ??
+            /\bdefault\s*:/.exec(cases);
+        for (
+            const kind of label === null
+                ? [after]
+                : reachedKinds(cases, label.index + label[0].length, after, what)
+        ) {
+            kinds.add(kind);
+        }
+    }
+    return kinds;
+}
+
+export function passesTargetCheck(
+    source: string,
+    body: string,
+    kinds: () => Set<string>,
+    what: string,
+): boolean {
+    const required = new RegExp(`\\bif\\s*\\(\\s*!\\s*${KIND_CHECK}\\s*\\([^,]*,\\s*(\\w+)\\s*\\)`)
+        .exec(body)?.[1];
+    if (required !== undefined) {
+        return kinds().has(required);
+    }
+    if (!new RegExp(`\\bif\\s*\\(\\s*!\\s*${KNOWN_KIND_CHECK}\\s*\\(`).test(body)) {
+        return true;
+    }
+    const unknown = new RegExp(`\\b${KIND_FUNCTION}\\s*\\(\\s*\\)\\s*==\\s*(\\w+)`)
+        .exec(functionBody(source, KNOWN_KIND_CHECK) ?? '')?.[1];
+    if (unknown === undefined) {
+        throw new Error(`${what}: ${KNOWN_KIND_CHECK} compares no kind`);
+    }
+    return [...kinds()].some((kind) => kind !== unknown);
 }
 
 interface PseudoOp {
@@ -1233,102 +1526,119 @@ interface PseudoOp {
     argument: string;
 }
 
-export function pseudoOps(
-    binutils: Project,
-    file: string,
-    table: string,
-    macros = new Map<string, string>(),
-): PseudoOp[] {
-    const source = withoutComments(readSource(binutils, file));
+export function pseudoOps(source: string, table: string, what: string): PseudoOp[] {
     const starts = [
         ...source.matchAll(new RegExp(`pseudo_typeS\\s+${table}\\s*\\[\\s*\\]\\s*=`, 'g')),
     ];
-    if (starts.length === 0) {
-        throw new Error(`${file}: no ${table}`);
+    if (starts.length !== 1) {
+        throw new Error(`${what}: ${starts.length} definitions of ${table}`);
     }
     const entries: PseudoOp[] = [];
-    for (const start of starts) {
-        let body = withoutPreprocessorLines(bracedBody(source, start.index + start[0].length));
-        for (const [name, expansion] of macros) {
-            body = body.replace(new RegExp(`\\b${name}\\b`, 'g'), expansion);
+    for (
+        const element of initializerElements(
+            bracedBody(source, starts[0].index + starts[0][0].length),
+        )
+    ) {
+        if (/^\{\s*(?:NULL|0|\(\(void \*\)0\))\s*,/.test(element)) {
+            continue;
         }
-        for (const element of initializerElements(body)) {
-            if (/^\{\s*(?:NULL|0)\s*,/.test(element)) {
-                continue;
-            }
-            const name = leadingString(element);
-            const fields = initializerElements(element.slice(1, -1));
-            if (name === undefined || fields.length !== 3) {
-                throw new Error(
-                    `${file}: ${table} entry "${element}" is not a name, a handler and an argument`,
-                );
-            }
-            entries.push({ name, handler: fields[1], argument: fields[2] });
+        const name = leadingString(element);
+        const fields = initializerElements(element.slice(1, -1));
+        if (name === undefined || fields.length !== 3) {
+            throw new Error(
+                `${what}: ${table} entry "${element}" is not a name, a handler and an argument`,
+            );
         }
+        entries.push({ name, handler: fields[1], argument: fields[2] });
     }
     return entries;
 }
 
-function functionsCalling(source: string, callee: string): string[] {
-    const text = withoutComments(source);
-    const call = new RegExp(`\\b${callee}\\s*\\(`);
-    return [...text.matchAll(/^(?:[A-Za-z_][\w \t*]*[ \t*])?(\w+)[ \t]*\([^;{}]*\)\s*\{/gm)]
-        .filter((definition) =>
-            call.test(bracedBody(text, definition.index + definition[0].length - 1))
-        )
-        .map(([, name]) => name);
-}
-
-interface PseudoTable {
-    file: string;
-    table: string;
-    macros?: Map<string, string>;
-}
-
 function readDirectives(binutils: Project, cpuType: string): Keywords {
     const header = readSource(binutils, `gas/config/tc-${cpuType}.h`);
-    const defines = (macro: string) => new RegExp(`^#define ${macro}\\b`, 'm').test(header);
-    if (defines('TC_CASE_SENSITIVE')) {
+    if (/^#define TC_CASE_SENSITIVE\b/m.test(header)) {
         throw new Error(
             `gas/config/tc-${cpuType}.h: case-sensitive pseudo-ops need case-preserving tables`,
         );
     }
-    const tables: PseudoTable[] = [
-        { file: 'gas/read.c', table: 'potable' },
-        { file: `gas/config/tc-${cpuType}.c`, table: 'md_pseudo_table' },
+    const shared = [
+        ...makeVariable(readSource(binutils, 'gas/Makefile.am'), 'GAS_CFILES', 'gas/Makefile.am')
+            .map((file) => `gas/${file}`),
+        ...extraUnits(binutils, cpuType),
     ];
-    if (defines('TARGET_USE_CFIPOP')) {
-        tables.push({ file: 'gas/dw2gencfi.c', table: 'cfi_pseudo_table' });
-    }
-    if (defines('TARGET_USE_SCFI')) {
-        tables.push({ file: 'gas/scfidw2gen.c', table: 'scfi_pseudo_table' });
-    }
-    for (const format of objectFormats(binutils, cpuType)) {
-        const macros = format === 'coff' ? coffMacros(binutils, cpuType) : undefined;
-        for (const table of formatTables(binutils, format)) {
-            tables.push({ file: `gas/config/obj-${format}.c`, table, macros });
+    const plain = new Map<string, string>();
+    const plainSource = (file: string) => {
+        const known = plain.get(file);
+        if (known !== undefined) {
+            return known;
         }
-    }
-    const readers = functionsCalling(readSource(binutils, 'gas/read.c'), 'parse_one_float');
-    if (readers.length === 0) {
-        throw new Error('gas/read.c: no function calls parse_one_float');
-    }
-    const target = readSource(binutils, `gas/config/tc-${cpuType}.c`);
-    const calls = new Map<string, string[]>();
-    for (const reader of readers) {
-        for (const wrapper of functionsCalling(target, reader)) {
-            calls.set(wrapper, [...(calls.get(wrapper) ?? []), reader]);
-        }
-    }
+        const text = withoutComments(readSource(binutils, file));
+        plain.set(file, text);
+        return text;
+    };
+    const architectures = targetArchitectures(binutils, cpuType);
     const directives = new Keywords();
-    for (const { file, table, macros } of tables) {
-        for (const { name, handler, argument } of pseudoOps(binutils, file, table, macros)) {
-            if (name === name.toLowerCase()) {
+    for (const build of gasBuilds(binutils, cpuType)) {
+        const what = `${cpuType} ${build.format} ${build.environment}`;
+        const preprocessed = new Map<string, Unit>();
+        const unit = (file: string) => {
+            const known = preprocessed.get(file);
+            if (known !== undefined) {
+                return known;
+            }
+            const compiled = unitOf(preprocessedSource(binutils, cpuType, build, file));
+            preprocessed.set(file, compiled);
+            return compiled;
+        };
+        const units = [
+            `gas/config/tc-${cpuType}.c`,
+            `gas/config/obj-${build.format}.c`,
+            ...shared,
+        ];
+        const definition = (handler: string, file: string): Definition => {
+            const local = compiledDefinition(unit(file), handler);
+            if (local !== undefined) {
+                return local;
+            }
+            const found = units
+                .filter((candidate) => definitions(handler).test(plainSource(candidate)))
+                .flatMap((candidate) => compiledDefinition(unit(candidate), handler) ?? []);
+            if (found.length !== 1) {
+                throw new Error(`${what}: ${found.length} definitions of the handler ${handler}`);
+            }
+            return found[0];
+        };
+        const tables = [
+            [`gas/config/tc-${cpuType}.c`, 'md_pseudo_table'],
+            ...formatTables(binutils, build.format).map((table) => [
+                `gas/config/obj-${build.format}.c`,
+                table,
+            ]),
+            ['gas/read.c', 'potable'],
+            ['gas/dw2gencfi.c', 'cfi_pseudo_table'],
+        ].map(([file, table]) =>
+            pseudoOps(unit(file).plain, table, `${file} for ${what}`).map((entry) => ({
+                ...entry,
+                file,
+            }))
+        );
+        const inserted = new Map<string, PseudoOp & { file: string }>();
+        for (const entry of tables.flat()) {
+            if (!inserted.has(entry.name)) {
+                inserted.set(entry.name, entry);
+            }
+        }
+        for (const { name, handler, argument, file } of inserted.values()) {
+            if (name !== name.toLowerCase()) {
+                continue;
+            }
+            const found = definition(handler, file);
+            const source = found.unit.plain;
+            const kinds = () => targetKinds(source, architectures, what);
+            if (!onlyRejects(found.body) && passesTargetCheck(source, found.body, kinds, what)) {
                 directives.add(
                     `.${name}`,
-                    `binutils:${handler}`,
-                    `binutils:${handler}:${argument}`,
-                    ...(calls.get(handler) ?? []).map((reader) => `binutils:${reader}`),
+                    `binutils:${found.file}:${handler}(${argument.replace(/\s+/g, '')})`,
                 );
             }
         }
