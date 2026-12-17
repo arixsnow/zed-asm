@@ -433,7 +433,7 @@ function startsLine(lexing: Pick<StatementLexing, 'percentMacros'>, name: string
 }
 
 export function labelName(language: Language, sources: KeywordSources): string {
-    const syntax = lexical[language.syntax];
+    const syntax = lexical[language.syntax](language);
     const reserved = reservedNames(sources, language, dialectLexing(sources.scanner, language));
     return syntax.labelName({
         dollarLabels: language.archs.includes('arm') && DOLLAR_LABELS.includes(language.dialect),
@@ -468,7 +468,7 @@ export function labelIndentPattern(
     blocks: Block[],
     sources: KeywordSources,
 ): string {
-    const syntax = lexical[language.syntax];
+    const syntax = lexical[language.syntax](language);
     const ending = labelEndingWords(language, blocks, sources);
     const start = `^${BLANK}*(?:${labelName(language, sources)})${BLANK}*:`;
     if (ending.length === 0) {
@@ -530,7 +530,7 @@ export function blockIndentPattern(
     }
     return blockOpenerPattern({
         blocks: kinds,
-        nameCharacter: lexical[language.syntax].nameCharacter,
+        nameCharacter: lexical[language.syntax](language).nameCharacter,
         labelName: labelName(language, sources),
         lexing: { ...lexing, atTypes: language.archs.includes('x86') },
     });

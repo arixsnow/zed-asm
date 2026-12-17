@@ -9,8 +9,8 @@ import { flatTrees, parseFiles, treeText } from '../lib/parse.ts';
 const CLANG_ONLY = ['ARM_APPLE'];
 
 const BOTH = ['1', '1u', '1UL', '1ull', '1l', '1LL', '0x10ull', '0b1L', '017u'];
-const GAS_ONLY = ['1lu', '1LLU', '0x1fLu'];
-const NEITHER = ['1uu', '1lll', '1ulu', '1lul', '0xu', '0bl'];
+const GAS_ONLY = ['1lu', '1LLU', '0x1fLu', '0xu'];
+const NEITHER = ['1uu', '1lll', '1ulu', '1lul', '0bl'];
 
 function integerTrees(grammar: string, literals: string[]): boolean[] {
     const trees = treeText(
@@ -58,7 +58,7 @@ const GNU_FORMS: FormTable = [
     ['.quad', [
         ['0', 'integer'],
         ['42', 'integer'],
-        ['08', 'integer'],
+        ['017', 'integer'],
         ['0x1f', 'integer'],
         ['0X1F', 'integer'],
         ['0b101', 'integer'],
@@ -71,12 +71,15 @@ const GNU_FORMS: FormTable = [
         ['1b', 'numeric_label'],
         ['10b', 'numeric_label'],
         ['0b', 'numeric_label'],
+        ['01b', 'numeric_label'],
+        ['1ub', 'numeric_label'],
         [`1${JOIN}f`, 'numeric_label'],
         ['1.5', 'float'],
-        ['0x', ERROR],
+        ['1e', 'float'],
+        ['1.5e+', 'float'],
+        ['08', ERROR],
         ['0x1g', ERROR],
         ['1F', ERROR],
-        ['1e', ERROR],
         ['1\\2', ERROR],
     ]],
     ['.double', [
@@ -86,16 +89,9 @@ const GNU_FORMS: FormTable = [
         ['1.5E-3', 'float'],
         ['1e3', 'float'],
         ['1e+3', 'float'],
-        ['0f1.5', 'float'],
-        ['0d1.5e3', 'float'],
-        ['0e1', 'float'],
-        ['0r.5', 'float'],
-        ['0s-1.5', 'float'],
-        ['0F+1', 'float'],
-        ['0h1', 'float'],
-        ['0p1', 'float'],
-        ['0x1.5', 'float'],
-        ['0b1.0', 'float'],
+        ['2', 'float'],
+        ['inf', 'float'],
+        ['NaN', 'float'],
         ['0x1.8p0', 'float'],
         ['0x.8p1', 'float'],
         ['0x1p3', 'float'],
@@ -106,9 +102,39 @@ const GNU_FORMS: FormTable = [
         [`1e${JOIN}3`, 'float'],
         [`.${JOIN}5`, 'float'],
         [`0x1.8${SPACED_JOIN}p0`, 'float'],
-        ['.5e', 'identifier'],
         ['.5x', ERROR],
         [`.0${JOIN}L`, ERROR],
+    ]],
+];
+
+const GNU_AS_FORMS: FormTable = [
+    ['.quad', [
+        ['0x', 'integer'],
+        ['0x1_2_3_4', 'integer'],
+        ['0x12_34', ERROR],
+    ]],
+    ['.double', [
+        ['0f1.5', 'float'],
+        ['0d1.5e3', 'float'],
+        ['0e1', 'float'],
+        ['0r.5', 'float'],
+        ['0s-1.5', 'float'],
+        ['0F+1', 'float'],
+        ['0h1', 'float'],
+        ['0p1', 'float'],
+        ['0x1.5', 'float'],
+        ['0b1.0', 'float'],
+        ['0x:3f800000', 'float'],
+        ['.5e', 'float'],
+    ]],
+];
+
+const CLANG_ONLY_FORMS: FormTable = [
+    ['.quad', [['0x', ERROR]]],
+    ['.double', [
+        ['0f1.5', ERROR],
+        ['0x1.5', ERROR],
+        ['.5e', ERROR],
     ]],
 ];
 
@@ -191,7 +217,12 @@ function formFailures(grammar: string, table: FormTable): string[] {
 test('every GNU number form reads as one integer, float or numeric label, joins inside it', () => {
     const failures = manifest.languages
         .filter(({ syntax }) => syntax === 'gas')
-        .flatMap(({ grammar }) => formFailures(grammar, GNU_FORMS));
+        .flatMap(({ grammar, dialect }) =>
+            formFailures(grammar, [
+                ...GNU_FORMS,
+                ...(CLANG_ONLY.includes(dialect) ? CLANG_ONLY_FORMS : GNU_AS_FORMS),
+            ])
+        );
     assert.deepStrictEqual(failures, []);
 });
 

@@ -33,6 +33,7 @@ export interface LlvmTables {
     aarch64Relocations: Keywords;
     armRelocations: Keywords;
     armSuffixRelocations: Keywords;
+    x86AtSpecifiers: Keywords;
     aarch64Shifts: Keywords;
     armShifts: Keywords;
     aarch64PredicateQualifiers: Keywords;
@@ -663,12 +664,7 @@ export function armRelocations(llvm: Project): Keywords {
     return relocations;
 }
 
-export function armSuffixRelocations(llvm: Project): Keywords {
-    const file = 'llvm/lib/Target/ARM/MCTargetDesc/ARMMCAsmInfo.cpp';
-    const info = withoutComments(readSource(llvm, file));
-    if ([...info.matchAll(/\bUseParensForSpecifier = true;/g)].length === 0) {
-        throw new Error(`${file}: no ARM target writes a specifier in parentheses`);
-    }
+function atSpecifierNames(llvm: Project, file: string, info: string): Keywords {
     if (
         !/\bNameToAtSpecifier\.find\(Name\.lower\(\)\)/.test(
             withoutComments(readSource(llvm, 'llvm/lib/MC/MCAsmInfo.cpp')),
@@ -683,8 +679,26 @@ export function armSuffixRelocations(llvm: Project): Keywords {
             section(info, /\bAtSpecifierDefs\[\] = \{/, /^\};/m, 'AtSpecifierDefs'),
             /\{\{"(\w+)"\}, [\w:]+\}/g,
             file,
-        ),
+        ).map((name) => name.toLowerCase()),
     );
+}
+
+export function armSuffixRelocations(llvm: Project): Keywords {
+    const file = 'llvm/lib/Target/ARM/MCTargetDesc/ARMMCAsmInfo.cpp';
+    const info = withoutComments(readSource(llvm, file));
+    if ([...info.matchAll(/\bUseParensForSpecifier = true;/g)].length === 0) {
+        throw new Error(`${file}: no ARM target writes a specifier in parentheses`);
+    }
+    return atSpecifierNames(llvm, file, info);
+}
+
+export function x86AtSpecifiers(llvm: Project): Keywords {
+    const file = 'llvm/lib/Target/X86/MCTargetDesc/X86MCAsmInfo.cpp';
+    const info = withoutComments(readSource(llvm, file));
+    if ([...info.matchAll(/\binitializeAtSpecifiers\(atSpecifiers\);/g)].length === 0) {
+        throw new Error(`${file}: no x86 target reads @ specifiers`);
+    }
+    return atSpecifierNames(llvm, file, info);
 }
 
 function parserMethod(parser: string, owner: string, name: string): string {
@@ -1689,6 +1703,7 @@ export function readLlvm(llvm: Project): LlvmTables {
         aarch64Relocations: aarch64Relocations(llvm),
         armRelocations: armRelocations(llvm),
         armSuffixRelocations: armSuffixRelocations(llvm),
+        x86AtSpecifiers: x86AtSpecifiers(llvm),
         aarch64Shifts: aarch64Shifts(llvm),
         armShifts: armShifts(llvm),
         aarch64PredicateQualifiers: aarch64PredicateQualifiers(llvm),

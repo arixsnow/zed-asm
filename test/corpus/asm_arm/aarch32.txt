@@ -944,10 +944,10 @@ ldr r0, =sym(TLSGD)
         specifier: (identifier))))
   (repeat_block
     parameter: (identifier)
-    value: (argument
-      (identifier)
-      (argument_list
-        (integer)))
+    value: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (integer)))
     body: (body)))
 
 ================================================================================

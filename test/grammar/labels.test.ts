@@ -13,7 +13,7 @@ interface Lexical {
     dollarName?: RegExp;
 }
 
-const LEXICAL: Record<string, Lexical> = createRequire(import.meta.url)(
+const LEXICAL: Record<string, (language: Language) => Lexical> = createRequire(import.meta.url)(
     '../../tree-sitter/common/lexical.js',
 );
 const DARWIN = ['ARM_APPLE'];
@@ -49,7 +49,7 @@ function localPrefix(language: Language): string {
 }
 
 function expectedName(language: Language, name: string): string | null {
-    const { identifier, dotIdentifier, dollarName } = LEXICAL[language.syntax];
+    const { identifier, dotIdentifier, dollarName } = LEXICAL[language.syntax](language);
     const matches = (pattern: RegExp) => new RegExp(`^(?:${pattern.source})$`).test(name);
     if (
         !matches(identifier) &&

@@ -182,7 +182,16 @@ module.exports = (ctx) => {
                     ),
                     seq(
                         directiveName($, '_floats_directive'),
-                        optional(commaList($, field('argument', $._float_value), callComma($))),
+                        ctx.lexical.gnuAs
+                            ? seq(
+                                optional(field('argument', $._float_value)),
+                                repeat(
+                                    seq(callComma($), optional(field('argument', $._float_value))),
+                                ),
+                            )
+                            : optional(
+                                commaList($, field('argument', $._float_value), callComma($)),
+                            ),
                     ),
                     seq(
                         directiveName($, '_float_space_directive'),
@@ -190,13 +199,7 @@ module.exports = (ctx) => {
                             seq(
                                 field('argument', $._value),
                                 optional(
-                                    seq(
-                                        callComma($),
-                                        choice(
-                                            field('argument', $._float_value),
-                                            $._missing_argument,
-                                        ),
-                                    ),
+                                    seq(callComma($), optional(field('argument', $._float_value))),
                                 ),
                             ),
                         ),
@@ -403,7 +406,13 @@ module.exports = (ctx) => {
                 ),
             _datum: ($) => choice(prec(1, $.string), $._expression),
             _symbol_type_value: ($) =>
-                choice($.symbol_type, prec(1, $.string), $._symbol, $.integer),
+                choice(
+                    $.symbol_type,
+                    ...(ctx.archs.includes('arm') ? [alias($._hash_type, $.symbol_type)] : []),
+                    prec(1, $.string),
+                    $._symbol,
+                    $.integer,
+                ),
             _escape_data: ($) =>
                 seq(
                     field('function', $.identifier),
@@ -427,7 +436,27 @@ module.exports = (ctx) => {
                     alias($._end_statement, $.directive),
                     optional(seq($._line_end, optional($.ignored_text))),
                 ),
-            _float_value: ($) => choice($._value, alias($._dot_float, $.float)),
+            _float_value: ($) =>
+                choice(
+                    ...(ctx.lexical.gnuAs ? [alias($._prefixed_float, $.float)] : []),
+                    $._float_operand,
+                    alias($._signed_float, $.unary_expression),
+                ),
+            _signed_float: ($) =>
+                seq(
+                    field('operator', choice('-', '+')),
+                    ctx.lexical.gnuAs
+                        ? optional(field('argument', $._float_operand))
+                        : field('argument', $._float_operand),
+                ),
+            _float_operand: ($) =>
+                choice(
+                    alias($._float_literal, $.float),
+                    $._symbol,
+                    $._macro_argument,
+                    $.concatenation,
+                    $.macro_call,
+                ),
             _string_argument: ($) =>
                 choice($.string, $._symbol, $._macro_argument, $.concatenation, $.macro_call),
 
@@ -496,7 +525,16 @@ module.exports = (ctx) => {
                 seq(
                     field('directive', alias($._line_mark, $.preproc_directive)),
                     field('line', $.integer),
-                    optional(seq(field('file', $.string), repeat(field('flag', $.integer)))),
+                    optional(
+                        choice(
+                            seq(
+                                field('file', $.string),
+                                repeat(field('flag', $.integer)),
+                                optional(alias($._flags_rest, $.ignored_text)),
+                            ),
+                            alias($._marker_rest, $.ignored_text),
+                        ),
+                    ),
                 ),
             preproc_line: ($) =>
                 choice(
@@ -544,7 +582,13 @@ module.exports = (ctx) => {
                 ),
             _preproc_name: () => /[A-Za-z_][A-Za-z0-9_]*/,
 
-            block_comment: () => token(seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/')),
+            block_comment: () =>
+                token(
+                    choice(
+                        seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/'),
+                        ...(ctx.lexical.gnuAs ? [/\/\*([^*]|\*+[^*/])*\**/] : []),
+                    ),
+                ),
 
             char: () =>
                 token(
@@ -554,7 +598,14 @@ module.exports = (ctx) => {
             relocation: ($) =>
                 prec.left(
                     seq(
-                        field('symbol', choice($._symbol, alias($.string, $.identifier))),
+                        field(
+                            'symbol',
+                            choice(
+                                $._symbol,
+                                alias($.string, $.identifier),
+                                alias($._specified_symbol, $.identifier),
+                            ),
+                        ),
                         alias($._at_attached, '@'),
                         optional(field('specifier', alias($._relocation_specifier, $.identifier))),
                     ),
@@ -572,6 +623,26 @@ module.exports = (ctx) => {
             _cpp_separator: () => literals(';', -1),
             _run_piece: ($) =>
                 choice($._run_symbol_piece, $._run_other_piece, $._run_control_piece),
+            _run_symbol_piece: ($) =>
+                choice(
+                    $._symbol,
+                    alias($._symbol_concatenation, $.concatenation),
+                    $.location_counter,
+                    $._run_value_piece,
+                ),
+            _run_other_piece: ($) =>
+                choice(alias($._other_concatenation, $.concatenation), $._run_mark_piece),
+            _cpp_piece: ($) =>
+                choice(
+                    alias($._cpp_name, $.identifier),
+                    alias($._cpp_concatenation, $.concatenation),
+                    alias($.location_counter, '.'),
+                    '$',
+                    $._run_value_piece,
+                    $._run_mark_piece,
+                    $._run_control_piece,
+                ),
+            _cpp_name: () => token(prec(1, /[A-Za-z_][A-Za-z0-9_]*/)),
             _run_control_piece: ($) => alias($._control_char, $.char),
             _control_char: () =>
                 token(
@@ -608,6 +679,21 @@ module.exports = (ctx) => {
                     choice($._glue_head, $._symbol_concatenation, $._other_concatenation),
                     $._other_glued_piece,
                 ),
+            _cpp_concatenation: ($) =>
+                choice(
+                    seq(
+                        choice(
+                            alias($._cpp_name, $.identifier),
+                            $._macro_argument,
+                            $._cpp_concatenation,
+                        ),
+                        choice(alias($._glued_argument, $.macro_argument), $._other_glued_piece),
+                    ),
+                    seq(
+                        choice($._macro_argument, $._cpp_concatenation),
+                        alias($._glued_text, $.identifier),
+                    ),
+                ),
             ...(apple
                 ? {
                     _apple_group: ($) =>
@@ -619,6 +705,7 @@ module.exports = (ctx) => {
                     _apple_item: ($) =>
                         choice(
                             $._run_piece,
+                            $.macro_call,
                             $.string,
                             '[',
                             ']',
@@ -649,6 +736,7 @@ module.exports = (ctx) => {
                     _symbol_piece: ($) =>
                         choice(
                             $._run_symbol_piece,
+                            $.macro_call,
                             ...(symbolBracket ? [alias($._bracket_group, $.argument_list)] : []),
                         ),
                     _other_piece: ($) =>
@@ -722,7 +810,7 @@ module.exports = (ctx) => {
                 ),
             _cpp_start: ($) =>
                 choice(
-                    $._run_piece,
+                    $._cpp_piece,
                     ...(apple ? ['='] : []),
                     $.string,
                     $._cpp_separator,
@@ -952,22 +1040,18 @@ module.exports = (ctx) => {
                 ]
                 : [($) => $._symbol_piece, ($) => $._other_piece],
             _operands: [($) => instructionOperands(ctx, $)],
-            _run_symbol_piece: [
-                ($) => $._symbol,
+            _run_value_piece: [
                 ($) => alias($._macro_name_argument, $.macro_argument),
-                ($) => alias($._symbol_concatenation, $.concatenation),
                 ($) => $.integer,
                 ($) => $.float,
                 ($) => $.numeric_label,
                 ($) => alias($._pp_number, $.identifier),
-                ($) => $.location_counter,
                 ...(symbolOperators ? [($) => $._run_symbol_operator] : []),
                 ...(symbolMarks ? [($) => $._run_symbol_punctuation] : []),
                 ...(symbolText ? [($) => $._run_symbol_text] : []),
             ],
-            _run_other_piece: [
+            _run_mark_piece: [
                 ($) => alias($._macro_mark_argument, $.macro_argument),
-                ($) => alias($._other_concatenation, $.concatenation),
                 ($) => $.char,
                 ($) => $._run_operator,
                 ($) => $._run_punctuation,

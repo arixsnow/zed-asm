@@ -152,10 +152,10 @@ add_sh r2, r2, r4, asr r3
   (macro_call
     function: (identifier)
     arguments: (argument_list
-      argument: (argument
-        (identifier)
-        (argument_list
-          (integer)))))
+      argument: (macro_call
+        function: (identifier)
+        arguments: (argument_list
+          argument: (integer)))))
   (macro_call
     function: (identifier)
     arguments: (argument_list

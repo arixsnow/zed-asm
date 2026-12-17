@@ -60,6 +60,10 @@
           "named": true
         },
         {
+          "type": "macro_call",
+          "named": true
+        },
+        {
           "type": "numeric_label",
           "named": true
         },
@@ -95,6 +99,10 @@
             "named": false
           },
           {
+            "type": "$",
+            "named": false
+          },
+          {
             "type": "%",
             "named": false
           },
@@ -116,6 +124,10 @@
           },
           {
             "type": "-",
+            "named": false
+          },
+          {
+            "type": ".",
             "named": false
           },
           {
@@ -232,6 +244,10 @@
           },
           {
             "type": "macro_argument",
+            "named": true
+          },
+          {
+            "type": "macro_call",
             "named": true
           },
           {
@@ -1717,6 +1733,10 @@
             "named": true
           },
           {
+            "type": "macro_call",
+            "named": true
+          },
+          {
             "type": "numeric_label",
             "named": true
           },
@@ -1902,6 +1922,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "ignored_text",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2304,6 +2334,10 @@
           },
           {
             "type": "macro_argument",
+            "named": true
+          },
+          {
+            "type": "macro_call",
             "named": true
           },
           {
@@ -3089,6 +3123,10 @@
             "named": true
           },
           {
+            "type": "macro_call",
+            "named": true
+          },
+          {
             "type": "numeric_label",
             "named": true
           },
@@ -3198,6 +3236,22 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "local_identifier",
+            "named": true
+          },
+          {
+            "type": "macro_argument",
+            "named": true
+          },
           {
             "type": "shift_operator",
             "named": true
@@ -3597,6 +3651,10 @@
     "named": false
   },
   {
+    "type": "$",
+    "named": false
+  },
+  {
     "type": "%",
     "named": false
   },
@@ -3630,6 +3688,10 @@
   },
   {
     "type": "-",
+    "named": false
+  },
+  {
+    "type": ".",
     "named": false
   },
   {

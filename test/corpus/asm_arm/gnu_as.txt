@@ -155,3 +155,143 @@ ELF types, a COFF type, versions, sections, a .comm without a comma and an empty
     argument: (identifier))
   (directive
     name: (directive_name)))
+================================================================================
+A hex escape may have no digit
+================================================================================
+
+.ascii "\x", "\x41\101"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (string
+      (escape_sequence))
+    argument: (string
+      (escape_sequence)
+      (escape_sequence))))
+
+================================================================================
+A block comment without its end runs to the end of the input
+================================================================================
+
+.ifdef X /* open
+nop
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (conditional
+    condition: (identifier)
+    (block_comment)
+    body: (unclosed_body)))
+
+================================================================================
+A block comment without its end in a C preprocessor line runs to the end of the input
+================================================================================
+
+#endif /* open
+nop
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (preproc_line
+    directive: (preproc_directive)
+    (preproc_comment)))
+
+================================================================================
+GNU prefixed floats and hexadecimal floats
+================================================================================
+
+    .float 0f1.5, 0d1.5e3, 0f+1.5, 0f1, 0x1.5, 0x1.8p0
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)))
+
+================================================================================
+A GNU float value may be empty, a lone sign, exact bits, or a skipped 0 and letter
+================================================================================
+
+.double 1,,2,
+.float -, :3f80_0000, 0x:3f800000, 0e5, snan, 01.5
+.dcb.d 4,
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (float))
+  (directive
+    name: (directive_name)
+    argument: (unary_expression)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float))
+  (directive
+    name: (directive_name)
+    argument: (integer)))
+
+================================================================================
+GNU integers: a bare 0x, a hex bignum in four parts, and suffixes in GNU's order
+================================================================================
+
+.long 0x, 0x1_2_3_4, 1ULL, 1LLU
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (integer)
+    argument: (integer)
+    argument: (integer)
+    argument: (integer)))
+
+================================================================================
+A GNU float body may be empty, a lone sign, nan or inf
+================================================================================
+
+.quad 0d, 0e+, 0dnan, 0finf, 0g1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)))
+
+================================================================================
+AArch64 and AArch32 float letters
+================================================================================
+
+.quad 0s1.5, 0p2, 0R1, 0h1, 0H1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)
+    argument: (float)))

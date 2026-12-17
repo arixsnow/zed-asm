@@ -46,6 +46,7 @@ export interface BinutilsTables {
     aarch64Relocations: Keywords;
     armRelocations: Keywords;
     armSuffixRelocations: Keywords;
+    x86AtSpecifiers: Keywords;
     aarch64Shifts: Keywords;
     armShifts: Keywords;
     aarch64PredicateQualifiers: Keywords;
@@ -820,6 +821,31 @@ export function armSuffixRelocations(binutils: Project): Keywords {
         'binutils',
         `${ARM_GAS} reloc_names`,
     );
+}
+
+export function x86AtSpecifiers(binutils: Project): Keywords {
+    const file = 'gas/config/tc-i386.c';
+    const source = withoutComments(readSource(binutils, file));
+    if (!/\bstrncasecmp \(cp \+ 1, gotrel\[j\]\.str, len\) == 0/.test(source)) {
+        throw new Error(`${file}: lex_got no longer reads a specifier in any case`);
+    }
+    const open = /\bgotrel\[\] =\s*\{/.exec(source);
+    if (open === null) {
+        throw new Error(`${file}: no gotrel table`);
+    }
+    const names = [
+        ...bracedBody(source, open.index + open[0].length - 1).matchAll(
+            /\{\s*STRING_COMMA_LEN \("(\w+)"\)/g,
+        ),
+    ].map(([, name]) => name);
+    if (names.length === 0) {
+        throw new Error(`${file}: gotrel is empty`);
+    }
+    const specifiers = new Keywords();
+    for (const name of names) {
+        specifiers.add(name.toLowerCase());
+    }
+    return specifiers;
 }
 
 export function machoSectionTypes(binutils: Project): Keywords {
@@ -1789,6 +1815,7 @@ export function readBinutils(binutils: Project): BinutilsTables {
         aarch64Relocations: aarch64Relocations(binutils),
         armRelocations: armRelocations(binutils),
         armSuffixRelocations: armSuffixRelocations(binutils),
+        x86AtSpecifiers: x86AtSpecifiers(binutils),
         aarch64Shifts: aarch64Shifts(binutils),
         armShifts: armShifts(binutils),
         aarch64PredicateQualifiers: aarch64PredicateQualifiers(binutils),

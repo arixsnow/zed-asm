@@ -3,7 +3,7 @@
 import { createRequire } from 'node:module';
 
 import { tokenNames } from './indent.ts';
-import { definedFlag, dialectDefines } from './tables.ts';
+import { type Language, manifest } from './manifest.ts';
 
 const ASCII_LIMIT = 128;
 const VALUES_PER_LINE = 16;
@@ -19,16 +19,16 @@ export interface NumberRow {
     rival?: { token: string; form: string };
 }
 
-export interface NumberOptions {
-    clangIntegers: boolean;
-}
-
 type Syntax = 'gas' | 'nasm';
 
 const lexical = createRequire(import.meta.url)('../../tree-sitter/common/lexical.js') as Record<
     Syntax,
-    { numbers: (options: NumberOptions) => NumberRow[] }
+    (language: Pick<Language, 'dialect' | 'archs'>) => { numbers: () => NumberRow[] }
 >;
+
+export function languageNumbers(language: Pick<Language, 'syntax' | 'dialect' | 'archs'>) {
+    return lexical[language.syntax as Syntax](language).numbers();
+}
 
 type FormNode =
     | { kind: 'set'; codes: number[] }
@@ -299,6 +299,38 @@ function contendersOf(rows: NumberRow[], scanner: string): { tokens: string[]; l
     return { tokens, list };
 }
 
+function firstCodes(automaton: Automaton, start: number): Set<number> {
+    const codes = new Set<number>();
+    for (const state of closure(automaton, [start])) {
+        for (const edge of automaton.edges[state]) {
+            for (const code of edge.codes ?? []) {
+                codes.add(code);
+            }
+        }
+    }
+    return codes;
+}
+
+function limitRivals(automaton: Automaton, list: Contender[], starts: number[], rival: number) {
+    for (const [index, contender] of list.entries()) {
+        if (contender.end !== rival) {
+            continue;
+        }
+        const own = list.findIndex((other) =>
+            other.token === contender.token && other.end === contender.token + 1
+        );
+        const allowed = firstCodes(automaton, starts[own]);
+        for (const state of closure(automaton, [starts[index]])) {
+            automaton.edges[state] = automaton.edges[state].map((edge) =>
+                edge.codes === undefined ? edge : {
+                    ...edge,
+                    codes: new Set([...edge.codes].filter((code) => allowed.has(code))),
+                }
+            );
+        }
+    }
+}
+
 function characterClasses(automaton: Automaton): { classes: number[]; count: number } {
     const sets = automaton.edges.flat().flatMap(({ codes }) => codes === undefined ? [] : [codes]);
     const ids = new Map<string, number>([['', 0]]);
@@ -356,6 +388,7 @@ export function numberTables(rows: NumberRow[], scanner: string): NumberTables {
             throw new Error(`lexical.js: number form /${list[index].form}/ matches empty text`);
         }
     }
+    limitRivals(automaton, list, starts, tokens.length + 1);
     const { classes, count } = characterClasses(automaton);
     const representatives = firstIndexes(classes, count);
     const ids = new Map<string, number>([['', 0]]);
@@ -584,12 +617,9 @@ function section(tables: NumberTables): string[] {
 
 export function numbersHeader(scanner: string): string {
     const groups = new Map<string, string[]>();
-    for (const [dialect, defines] of dialectDefines(scanner)) {
-        const syntax: Syntax = definedFlag(defines, dialect, 'ASM_GNU_SYNTAX') ? 'gas' : 'nasm';
-        const clangIntegers = definedFlag(defines, dialect, 'ASM_CLANG_INTEGERS');
-        const rows = lexical[syntax].numbers({ clangIntegers });
-        const text = section(numberTables(rows, scanner)).join('\n');
-        groups.set(text, [...groups.get(text) ?? [], dialect]);
+    for (const language of manifest.languages) {
+        const text = section(numberTables(languageNumbers(language), scanner)).join('\n');
+        groups.set(text, [...groups.get(text) ?? [], language.dialect]);
     }
     const sections = [...groups.entries()].flatMap(([text, dialects], index) => [
         `${index === 0 ? '#if' : '#elif'} ${

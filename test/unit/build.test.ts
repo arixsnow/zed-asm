@@ -386,7 +386,7 @@ test('a syntax joins lines in the grammar with the blank rule its dialects use i
     const lexing = statementLexing(SCANNER);
     for (const language of manifest.languages) {
         assert.deepStrictEqual(
-            lexical[language.syntax].spacedJoins,
+            lexical[language.syntax](language).spacedJoins,
             lexing[language.dialect].spacedJoins,
             language.grammar,
         );

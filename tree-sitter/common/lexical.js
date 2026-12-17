@@ -1,26 +1,40 @@
 // SPDX-License-Identifier: MIT
 
 const BLANK = '[ \\t\\f\\v\\r]';
-const GAS_NAME = '[A-Za-z0-9_.$]';
-const GAS_NAME_START = '[A-Za-z_]';
-const GAS_IDENTIFIER = `${GAS_NAME_START}${GAS_NAME}*`;
-const GAS_DOT_NAME = `\\.${GAS_NAME}+`;
-const GAS_DOLLAR_NAME = `\\$${GAS_NAME}*`;
-const GAS_MACRO_NAME = '\\\\\\.?[A-Za-z_][A-Za-z0-9_.$]*';
+const CLANG_ONLY = ['ARM_APPLE'];
+const QUESTION_STARTS = ['x86'];
+const AT_NAMES = ['X86_GAS'];
+const GAS_NAME = '[A-Za-z0-9_.$?]';
 const GAS_MACRO_MARK = '\\\\[@+]';
-const GAS_MACRO_ARGUMENT = `${GAS_MACRO_NAME}|${GAS_MACRO_MARK}`;
 const GAS_QUOTED_NAME = '"(?:[^"\\\\]|\\\\.)*"';
-const GAS_INTEGER_DIGITS = '(0[xX][0-9a-fA-F]+|0[bB][01]+|[0-9]+)';
+const HEX = '[0-9a-fA-F]';
+const DECIMAL = '[1-9][0-9]*';
+const OCTAL = '0[0-7]*';
+const BINARY = '0[bB][01]+';
+const GAS_HEX = `0[xX]${HEX}*`;
+const GAS_HEX_BIGNUM = `0[xX]${HEX}{0,8}(_${HEX}{0,8}){3}`;
+const CLANG_HEX = `0[xX]${HEX}+`;
 const GAS_INTEGER_SUFFIX = '([uU][lL]{0,2}|[lL]{1,2}[uU]?)?';
 const CLANG_INTEGER_SUFFIX = '[uU]?[lL]{0,2}';
+const CLANG_SUFFIX_LETTERS = '([uU][lL]{0,2}|[lL]{1,2})';
+const EXPONENT = '[eE][+-]?[0-9]*';
+const CLANG_EXPONENT = '[eE][+-]?[0-9]+';
+const HEX_FLOAT = `0[xX](${HEX}+(\\.${HEX}*)?|\\.${HEX}+)[pP][+-]?[0-9]+`;
+const NAN_INF = '[sSqQ]?[nN][aA][nN]|[iI][nN][fF]([iI][nN][iI][tT][yY])?';
+const CLANG_NAN_INF = '[nN][aA][nN]|[iI][nN][fF]([iI][nN][iI][tT][yY])?';
+const ATOF_DIGITS = `[0-9]+(\\.[0-9]*)?(${EXPONENT})?|\\.[0-9]*(${EXPONENT})?|${EXPONENT}`;
+const ATOF_BODY = `[+-]?(${NAN_INF}|${ATOF_DIGITS})?`;
+const ATOF_FILLED = `[+-]?(${NAN_INF}|${ATOF_DIGITS})`;
+const ATOF_NOT_BINARY = [
+    `[+-]?(${NAN_INF})`,
+    `[+-](${ATOF_DIGITS})?`,
+    `[2-9][0-9]*(\\.[0-9]*)?(${EXPONENT})?`,
+    `\\.[0-9]*(${EXPONENT})?`,
+    EXPONENT,
+].join('|');
+const GAS_FLOAT_LETTERS = { common: 'dDFreEgG', x86: 'hH', arm: 'RsSpPhH' };
 const NASM_NAME = '[A-Za-z0-9_$#@~.?]';
 const NASM_NAME_START = '[A-Za-z_@]';
-const NASM_PLAIN_NAME = `${NASM_NAME_START}${NASM_NAME}*`;
-const NASM_QUESTION_NAME = `\\?${NASM_NAME}+`;
-const NASM_ESCAPED_NAME = `\\$(?:${NASM_PLAIN_NAME}|${NASM_QUESTION_NAME}|\\$${NASM_NAME}+)`;
-const NASM_IDENTIFIER = `${NASM_PLAIN_NAME}|${NASM_QUESTION_NAME}|${NASM_ESCAPED_NAME}`;
-const NASM_DOT_IDENTIFIER = `\\$?\\.${NASM_NAME}*`;
-const NASM_DIGIT_NAME = `\\$[0-9]${NASM_NAME}*`;
 const NASM_CONTEXT_START = '[A-Za-z0-9_#@~.?]';
 const NASM_EXPONENT = '[eE][+-]?[0-9_]*';
 const NASM_BINARY_EXPONENT = '[pP][+-]?[0-9][0-9_]*';
@@ -38,56 +52,98 @@ function nasmRadixFloats(prefix, digit) {
     ];
 }
 
-module.exports = {
-    gas: {
+function gasNumbers({ clang, archs }, identifier, dotName) {
+    const integers = clang
+        ? [`(${DECIMAL}|${OCTAL}|${CLANG_HEX}|${BINARY})${CLANG_INTEGER_SUFFIX}`]
+        : [`(${DECIMAL}|${OCTAL}|${GAS_HEX}|${GAS_HEX_BIGNUM}|${BINARY})${GAS_INTEGER_SUFFIX}`];
+    const clangFloats = [
+        `(0|${DECIMAL})\\.[0-9]*(${EXPONENT})?`,
+        `${DECIMAL}${EXPONENT}`,
+        HEX_FLOAT,
+    ];
+    const letters = [
+        GAS_FLOAT_LETTERS.common,
+        ...archs.map((arch) => GAS_FLOAT_LETTERS[arch]),
+    ].join('');
+    const gnuFloats = clang ? [] : [
+        `0[${[...new Set(letters)].join('')}]${ATOF_BODY}`,
+        `0f${ATOF_FILLED}`,
+        ...(archs.includes('x86') ? [`0B(${ATOF_NOT_BINARY})?`] : []),
+    ];
+    const plainFloats = clang
+        ? [
+            OCTAL,
+            DECIMAL,
+            `(0|${DECIMAL})\\.[0-9]*(${CLANG_EXPONENT})?`,
+            `${DECIMAL}${CLANG_EXPONENT}`,
+            `\\.[0-9]+(${CLANG_EXPONENT})?`,
+            HEX_FLOAT,
+            CLANG_NAN_INF,
+        ]
+        : [NAN_INF, ATOF_DIGITS, HEX_FLOAT];
+    return [
+        { token: 'integer', form: integers.join('|') },
+        { token: 'float', form: [...clangFloats, ...gnuFloats].join('|') },
+        {
+            token: 'numeric_label',
+            form: [
+                `(${OCTAL}|${DECIMAL}|${BINARY})${CLANG_INTEGER_SUFFIX}[bf]`,
+                `${CLANG_HEX}${CLANG_SUFFIX_LETTERS}[bf]`,
+            ].join('|'),
+        },
+        {
+            token: '_dot_float',
+            form: `\\.[0-9]+(${EXPONENT})?`,
+            rival: { token: '_dot_identifier', form: dotName },
+        },
+        ...(clang ? [] : [{
+            token: '_prefixed_float',
+            form: `0[A-Za-z](:[0-9a-fA-F_]*|${ATOF_BODY})|:[0-9a-fA-F_]*`,
+        }]),
+        {
+            token: '_float_literal',
+            form: plainFloats.join('|'),
+            rival: { token: 'identifier', form: identifier },
+        },
+    ];
+}
+
+function gas({ dialect, archs }) {
+    const clang = CLANG_ONLY.includes(dialect);
+    const at = AT_NAMES.includes(dialect) ? '@' : '';
+    const question = !clang && archs.some((arch) => QUESTION_STARTS.includes(arch)) ? '?' : '';
+    const name = `[A-Za-z0-9_.$?${at}]`;
+    const start = `[A-Za-z_${question}${at}]`;
+    const identifier = `${start}${name}*`;
+    const dotName = `\\.${name}+`;
+    const dollarName = `\\$${name}*`;
+    const macroName = `\\\\\\.?[A-Za-z_${question}]${GAS_NAME}*`;
+    const macroArgument = `${macroName}|${GAS_MACRO_MARK}`;
+    return {
+        gnuAs: !clang,
         inputEnd: true,
         spacedJoins: true,
         oneLabelPerLine: false,
-        nameCharacter: new RegExp(GAS_NAME),
-        identifier: new RegExp(GAS_IDENTIFIER),
-        dotIdentifier: new RegExp(GAS_DOT_NAME),
-        dollarName: new RegExp(GAS_DOLLAR_NAME),
-        localIdentifier: new RegExp(`\\.L${GAS_NAME}*`),
-        numbers: ({ clangIntegers }) => [
-            {
-                token: 'integer',
-                form: `${GAS_INTEGER_DIGITS}${
-                    clangIntegers ? CLANG_INTEGER_SUFFIX : GAS_INTEGER_SUFFIX
-                }`,
-            },
-            {
-                token: 'float',
-                form: [
-                    '[0-9]+\\.[0-9]*([eE][+-]?[0-9]+)?',
-                    '[0-9]+[eE][+-]?[0-9]+',
-                    '0[fFdDeErRsShHpP][+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?',
-                    '0[xXbB][+-]?([0-9]+\\.[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?',
-                    '0[xX]([0-9a-fA-F]+\\.?[0-9a-fA-F]*|\\.[0-9a-fA-F]+)[pP][+-]?[0-9]+',
-                ].join('|'),
-            },
-            { token: 'numeric_label', form: '[0-9]+[bf]' },
-            {
-                token: '_dot_float',
-                form: '\\.[0-9]+([eE][+-]?[0-9]+)?',
-                precedence: 1,
-                rival: { token: '_dot_identifier', form: GAS_DOT_NAME },
-            },
-        ],
+        nameCharacter: new RegExp(name),
+        nameStart: new RegExp(start),
+        identifier: new RegExp(identifier),
+        dotIdentifier: new RegExp(dotName),
+        dollarName: new RegExp(dollarName),
+        localIdentifier: new RegExp(`\\.L${name}*`),
+        numbers: () => gasNumbers({ clang, archs }, identifier, dotName),
         escapedQuote: '"',
-        escape: /[0-7]{1,3}|[xX][0-9a-fA-F]+|[^0-7xX\n]/,
-        macroName: new RegExp(GAS_MACRO_NAME),
+        macroName: new RegExp(macroName),
         macroMark: new RegExp(GAS_MACRO_MARK),
-        nameStart: new RegExp(GAS_NAME_START),
-        labelName: ({ dollarLabels = false, name = GAS_IDENTIFIER } = {}) => {
+        labelName: ({ dollarLabels = false, name: labelStart = identifier } = {}) => {
             const word = [
-                name,
-                GAS_DOT_NAME,
-                GAS_DOLLAR_NAME,
+                labelStart,
+                dotName,
+                dollarName,
                 dollarLabels ? '[0-9]+\\$?' : '[0-9]+',
                 GAS_QUOTED_NAME,
             ];
-            const head = [name, GAS_DOT_NAME, GAS_DOLLAR_NAME, GAS_MACRO_ARGUMENT];
-            const piece = [GAS_MACRO_ARGUMENT, '\\\\\\(\\)', `${GAS_NAME}+`];
+            const head = [labelStart, dotName, dollarName, macroArgument];
+            const piece = [macroArgument, '\\\\\\(\\)', `${name}+`];
             return new RegExp(
                 [
                     `(?:${word.join('|')})(?:${BLANK}*${parentheses(LABEL_PARENTHESES_DEPTH)})?`,
@@ -95,13 +151,24 @@ module.exports = {
                 ].join('|'),
             );
         },
-    },
-    nasm: {
+    };
+}
+
+function nasm() {
+    const name = NASM_NAME;
+    const start = NASM_NAME_START;
+    const plainName = `${start}${name}*`;
+    const questionName = `\\?${name}+`;
+    const escapedName = `\\$(?:${plainName}|${questionName}|\\$${name}+)`;
+    const identifier = `${plainName}|${questionName}|${escapedName}`;
+    const dotIdentifier = `\\$?\\.${name}*`;
+    const digitName = `\\$[0-9]${name}*`;
+    return {
         spacedJoins: false,
         oneLabelPerLine: true,
         nameCharacter: new RegExp(NASM_NAME),
-        identifier: new RegExp(NASM_IDENTIFIER),
-        dotIdentifier: new RegExp(NASM_DOT_IDENTIFIER),
+        identifier: new RegExp(identifier),
+        dotIdentifier: new RegExp(dotIdentifier),
         nameStart: new RegExp(NASM_NAME_START),
         numbers: () => [
             {
@@ -135,22 +202,22 @@ module.exports = {
                     '0[pP][0-9_]+',
                 ].join('|'),
             },
-            { token: '_digit_name', form: NASM_DIGIT_NAME, precedence: -1 },
+            { token: '_digit_name', form: digitName, precedence: -1 },
         ],
-        labelName: ({ name = NASM_PLAIN_NAME } = {}) =>
+        labelName: ({ name: labelStart = plainName } = {}) =>
             new RegExp(
                 [
-                    NASM_ESCAPED_NAME,
-                    NASM_DIGIT_NAME,
-                    name,
-                    NASM_QUESTION_NAME,
-                    NASM_DOT_IDENTIFIER,
-                    `%%${NASM_NAME}+`,
-                    `%\\$+${NASM_CONTEXT_START}${NASM_NAME}*`,
+                    escapedName,
+                    digitName,
+                    labelStart,
+                    questionName,
+                    dotIdentifier,
+                    `%%${name}+`,
+                    `%\\$+${NASM_CONTEXT_START}${name}*`,
                 ].join('|'),
             ),
         escapedQuote: '`',
-        escape:
-            /[0-7]{1,3}|x[0-9a-fA-F]{0,2}|u[0-9a-fA-F]{0,4}|U[0-9a-fA-F]{0,8}|\^[^\n]?|[^0-7xuU\n]/,
-    },
-};
+    };
+}
+
+module.exports = { gas, nasm };

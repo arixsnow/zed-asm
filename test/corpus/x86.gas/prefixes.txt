@@ -61,7 +61,7 @@ Prefix words of every GNU assembler
 
 ht jne target
 rex64xz movl %eax, %ebx
-addr64 movsb
+addr32 movsb
 {noimm8s} addl $1, %eax
 word movsb
 

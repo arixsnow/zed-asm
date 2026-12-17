@@ -2744,7 +2744,6 @@ enum {
     X("addq", INSTRUCTION_NAME, 0) \
     X("addr16", INSTRUCTION_NAME, 0) \
     X("addr32", INSTRUCTION_NAME, 0) \
-    X("addr64", INSTRUCTION_NAME, 0) \
     X("addsd", INSTRUCTION_NAME, 0) \
     X("addss", INSTRUCTION_NAME, 0) \
     X("addsubpd", INSTRUCTION_NAME, 0) \
@@ -2794,7 +2793,6 @@ enum {
     X("aor", INSTRUCTION_NAME, 0) \
     X("aorl", INSTRUCTION_NAME, 0) \
     X("aorq", INSTRUCTION_NAME, 0) \
-    X("aqword", INSTRUCTION_NAME, 0) \
     X("arp", INSTRUCTION_NAME, 0) \
     X("arpl", INSTRUCTION_NAME, 0) \
     X("arpld", INSTRUCTION_NAME, 0) \
@@ -4629,7 +4627,6 @@ enum {
     X("das", INSTRUCTION_NAME, 0) \
     X("data16", INSTRUCTION_NAME, 0) \
     X("data32", INSTRUCTION_NAME, 0) \
-    X("data64", INSTRUCTION_NAME, 0) \
     X("dec", INSTRUCTION_NAME, 0) \
     X("decb", INSTRUCTION_NAME, 0) \
     X("decd", INSTRUCTION_NAME, 0) \
@@ -4947,7 +4944,6 @@ enum {
     X("hsubps", INSTRUCTION_NAME, 0) \
     X("ht", INSTRUCTION_NAME, 0) \
     X("ibhf", INSTRUCTION_NAME, 0) \
-    X("ibts", INSTRUCTION_NAME, 0) \
     X("idiv", INSTRUCTION_NAME, 0) \
     X("idivb", INSTRUCTION_NAME, 0) \
     X("idivd", INSTRUCTION_NAME, 0) \
@@ -4992,15 +4988,11 @@ enum {
     X("into", INSTRUCTION_NAME, 0) \
     X("invd", INSTRUCTION_NAME, 0) \
     X("invept", INSTRUCTION_NAME, 0) \
-    X("inveptl", INSTRUCTION_NAME, 0) \
-    X("inveptq", INSTRUCTION_NAME, 0) \
     X("invlpg", INSTRUCTION_NAME, 0) \
     X("invlpga", INSTRUCTION_NAME, 0) \
     X("invlpgb", INSTRUCTION_NAME, 0) \
     X("invpcid", INSTRUCTION_NAME, 0) \
     X("invvpid", INSTRUCTION_NAME, 0) \
-    X("invvpidl", INSTRUCTION_NAME, 0) \
-    X("invvpidq", INSTRUCTION_NAME, 0) \
     X("inw", INSTRUCTION_NAME, 0) \
     X("iret", INSTRUCTION_NAME, 0) \
     X("iretd", INSTRUCTION_NAME, 0) \
@@ -5185,8 +5177,6 @@ enum {
     X("llwpcb", INSTRUCTION_NAME, 0) \
     X("lmsw", INSTRUCTION_NAME, 0) \
     X("lmsww", INSTRUCTION_NAME, 0) \
-    X("loadall", INSTRUCTION_NAME, 0) \
-    X("loadall286", INSTRUCTION_NAME, 0) \
     X("loadiwkey", INSTRUCTION_NAME, 0) \
     X("lock", INSTRUCTION_NAME, 0) \
     X("lods", INSTRUCTION_NAME, 0) \
@@ -5452,7 +5442,6 @@ enum {
     X("paddq", INSTRUCTION_NAME, 0) \
     X("padds", INSTRUCTION_NAME, 0) \
     X("paddsb", INSTRUCTION_NAME, 0) \
-    X("paddsiw", INSTRUCTION_NAME, 0) \
     X("paddsw", INSTRUCTION_NAME, 0) \
     X("paddus", INSTRUCTION_NAME, 0) \
     X("paddusb", INSTRUCTION_NAME, 0) \
@@ -5462,7 +5451,6 @@ enum {
     X("pand", INSTRUCTION_NAME, 0) \
     X("pandn", INSTRUCTION_NAME, 0) \
     X("pause", INSTRUCTION_NAME, 0) \
-    X("paveb", INSTRUCTION_NAME, 0) \
     X("pavg", INSTRUCTION_NAME, 0) \
     X("pavgb", INSTRUCTION_NAME, 0) \
     X("pavgus", INSTRUCTION_NAME, 0) \
@@ -5509,7 +5497,6 @@ enum {
     X("pdepd", INSTRUCTION_NAME, 0) \
     X("pdepl", INSTRUCTION_NAME, 0) \
     X("pdepq", INSTRUCTION_NAME, 0) \
-    X("pdistib", INSTRUCTION_NAME, 0) \
     X("pext", INSTRUCTION_NAME, 0) \
     X("pextd", INSTRUCTION_NAME, 0) \
     X("pextl", INSTRUCTION_NAME, 0) \
@@ -5568,11 +5555,9 @@ enum {
     X("pinsrwd", INSTRUCTION_NAME, 0) \
     X("pinsrwl", INSTRUCTION_NAME, 0) \
     X("pinsrwq", INSTRUCTION_NAME, 0) \
-    X("pmachriw", INSTRUCTION_NAME, 0) \
     X("pmaddubs", INSTRUCTION_NAME, 0) \
     X("pmaddubsw", INSTRUCTION_NAME, 0) \
     X("pmaddwd", INSTRUCTION_NAME, 0) \
-    X("pmagw", INSTRUCTION_NAME, 0) \
     X("pmaxs", INSTRUCTION_NAME, 0) \
     X("pmaxsb", INSTRUCTION_NAME, 0) \
     X("pmaxsd", INSTRUCTION_NAME, 0) \
@@ -5616,11 +5601,9 @@ enum {
     X("pmuldq", INSTRUCTION_NAME, 0) \
     X("pmulh", INSTRUCTION_NAME, 0) \
     X("pmulhr", INSTRUCTION_NAME, 0) \
-    X("pmulhriw", INSTRUCTION_NAME, 0) \
     X("pmulhrs", INSTRUCTION_NAME, 0) \
     X("pmulhrsw", INSTRUCTION_NAME, 0) \
     X("pmulhrw", INSTRUCTION_NAME, 0) \
-    X("pmulhrwc", INSTRUCTION_NAME, 0) \
     X("pmulhu", INSTRUCTION_NAME, 0) \
     X("pmulhuw", INSTRUCTION_NAME, 0) \
     X("pmulhw", INSTRUCTION_NAME, 0) \
@@ -5629,10 +5612,6 @@ enum {
     X("pmullw", INSTRUCTION_NAME, 0) \
     X("pmulud", INSTRUCTION_NAME, 0) \
     X("pmuludq", INSTRUCTION_NAME, 0) \
-    X("pmvgezb", INSTRUCTION_NAME, 0) \
-    X("pmvlzb", INSTRUCTION_NAME, 0) \
-    X("pmvnzb", INSTRUCTION_NAME, 0) \
-    X("pmvzb", INSTRUCTION_NAME, 0) \
     X("pop", INSTRUCTION_NAME, 0) \
     X("pop2", INSTRUCTION_NAME, 0) \
     X("pop2p", INSTRUCTION_NAME, 0) \
@@ -5703,7 +5682,6 @@ enum {
     X("psubq", INSTRUCTION_NAME, 0) \
     X("psubs", INSTRUCTION_NAME, 0) \
     X("psubsb", INSTRUCTION_NAME, 0) \
-    X("psubsiw", INSTRUCTION_NAME, 0) \
     X("psubsw", INSTRUCTION_NAME, 0) \
     X("psubus", INSTRUCTION_NAME, 0) \
     X("psubusb", INSTRUCTION_NAME, 0) \
@@ -5751,7 +5729,6 @@ enum {
     X("pushw", INSTRUCTION_NAME, 0) \
     X("pvalidate", INSTRUCTION_NAME, 0) \
     X("pxor", INSTRUCTION_NAME, 0) \
-    X("qword", INSTRUCTION_NAME, 0) \
     X("rcl", INSTRUCTION_NAME, 0) \
     X("rclb", INSTRUCTION_NAME, 0) \
     X("rcld", INSTRUCTION_NAME, 0) \
@@ -5786,7 +5763,6 @@ enum {
     X("rdseedl", INSTRUCTION_NAME, 0) \
     X("rdseedq", INSTRUCTION_NAME, 0) \
     X("rdseedw", INSTRUCTION_NAME, 0) \
-    X("rdshr", INSTRUCTION_NAME, 0) \
     X("rdssp", INSTRUCTION_NAME, 0) \
     X("rdsspd", INSTRUCTION_NAME, 0) \
     X("rdsspq", INSTRUCTION_NAME, 0) \
@@ -5866,13 +5842,10 @@ enum {
     X("roundps", INSTRUCTION_NAME, 0) \
     X("roundsd", INSTRUCTION_NAME, 0) \
     X("roundss", INSTRUCTION_NAME, 0) \
-    X("rsdc", INSTRUCTION_NAME, 0) \
-    X("rsldt", INSTRUCTION_NAME, 0) \
     X("rsm", INSTRUCTION_NAME, 0) \
     X("rsqrtps", INSTRUCTION_NAME, 0) \
     X("rsqrtss", INSTRUCTION_NAME, 0) \
     X("rstorssp", INSTRUCTION_NAME, 0) \
-    X("rsts", INSTRUCTION_NAME, 0) \
     X("sahf", INSTRUCTION_NAME, 0) \
     X("sal", INSTRUCTION_NAME, 0) \
     X("salb", INSTRUCTION_NAME, 0) \
@@ -6196,9 +6169,6 @@ enum {
     X("sm2", INSTRUCTION_NAME, 0) \
     X("sm3", INSTRUCTION_NAME, 0) \
     X("sm4", INSTRUCTION_NAME, 0) \
-    X("smi", INSTRUCTION_NAME, 0) \
-    X("smint", INSTRUCTION_NAME, 0) \
-    X("smintold", INSTRUCTION_NAME, 0) \
     X("smov", INSTRUCTION_NAME, 0) \
     X("smovb", INSTRUCTION_NAME, 0) \
     X("smovd", INSTRUCTION_NAME, 0) \
@@ -6256,9 +6226,6 @@ enum {
     X("subsd", INSTRUCTION_NAME, 0) \
     X("subss", INSTRUCTION_NAME, 0) \
     X("subw", INSTRUCTION_NAME, 0) \
-    X("svdc", INSTRUCTION_NAME, 0) \
-    X("svldt", INSTRUCTION_NAME, 0) \
-    X("svts", INSTRUCTION_NAME, 0) \
     X("swapgs", INSTRUCTION_NAME, 0) \
     X("syscal", INSTRUCTION_NAME, 0) \
     X("syscall", INSTRUCTION_NAME, 0) \
@@ -6373,7 +6340,6 @@ enum {
     X("udb", INSTRUCTION_NAME, 0) \
     X("uiret", INSTRUCTION_NAME, 0) \
     X("umonitor", INSTRUCTION_NAME, 0) \
-    X("umov", INSTRUCTION_NAME, 0) \
     X("umwait", INSTRUCTION_NAME, 0) \
     X("unpckhpd", INSTRUCTION_NAME, 0) \
     X("unpckhps", INSTRUCTION_NAME, 0) \
@@ -9352,9 +9318,6 @@ enum {
     X("vpcomltuq", INSTRUCTION_NAME, 0) \
     X("vpcomltuw", INSTRUCTION_NAME, 0) \
     X("vpcomltw", INSTRUCTION_NAME, 0) \
-    X("vpcomneb", INSTRUCTION_NAME, 0) \
-    X("vpcomned", INSTRUCTION_NAME, 0) \
-    X("vpcomneq", INSTRUCTION_NAME, 0) \
     X("vpcomneqb", INSTRUCTION_NAME, 0) \
     X("vpcomneqd", INSTRUCTION_NAME, 0) \
     X("vpcomneqq", INSTRUCTION_NAME, 0) \
@@ -9363,11 +9326,6 @@ enum {
     X("vpcomnequq", INSTRUCTION_NAME, 0) \
     X("vpcomnequw", INSTRUCTION_NAME, 0) \
     X("vpcomneqw", INSTRUCTION_NAME, 0) \
-    X("vpcomneub", INSTRUCTION_NAME, 0) \
-    X("vpcomneud", INSTRUCTION_NAME, 0) \
-    X("vpcomneuq", INSTRUCTION_NAME, 0) \
-    X("vpcomneuw", INSTRUCTION_NAME, 0) \
-    X("vpcomnew", INSTRUCTION_NAME, 0) \
     X("vpcompress", INSTRUCTION_NAME, 0) \
     X("vpcompressb", INSTRUCTION_NAME, 0) \
     X("vpcompressd", INSTRUCTION_NAME, 0) \
@@ -9888,7 +9846,6 @@ enum {
     X("wrmsrlist", INSTRUCTION_NAME, 0) \
     X("wrmsrns", INSTRUCTION_NAME, 0) \
     X("wrpkru", INSTRUCTION_NAME, 0) \
-    X("wrshr", INSTRUCTION_NAME, 0) \
     X("wrss", INSTRUCTION_NAME, 0) \
     X("wrssd", INSTRUCTION_NAME, 0) \
     X("wrssq", INSTRUCTION_NAME, 0) \
@@ -9904,7 +9861,6 @@ enum {
     X("xaddq", INSTRUCTION_NAME, 0) \
     X("xaddw", INSTRUCTION_NAME, 0) \
     X("xbegin", INSTRUCTION_NAME, 0) \
-    X("xbts", INSTRUCTION_NAME, 0) \
     X("xchg", INSTRUCTION_NAME, 0) \
     X("xchgb", INSTRUCTION_NAME, 0) \
     X("xchgd", INSTRUCTION_NAME, 0) \
@@ -18274,7 +18230,6 @@ enum {
     X("k6", 0, REGISTER_MASK) \
     X("k7", 0, REGISTER_MASK) \
     X("ldtr", 0, 0) \
-    X("mm", 8, 0) \
     X("mm0", 0, 0) \
     X("mm1", 0, 0) \
     X("mm2", 0, 0) \
@@ -18424,7 +18379,6 @@ enum {
     X("tr5", 0, 0) \
     X("tr6", 0, 0) \
     X("tr7", 0, 0) \
-    X("xmm", 16, 0) \
     X("xmm0", 0, 0) \
     X("xmm1", 0, 0) \
     X("xmm10", 0, 0) \
@@ -18457,7 +18411,6 @@ enum {
     X("xmm7", 0, 0) \
     X("xmm8", 0, 0) \
     X("xmm9", 0, 0) \
-    X("ymm", 16, 0) \
     X("ymm0", 0, 0) \
     X("ymm1", 0, 0) \
     X("ymm10", 0, 0) \
@@ -18629,6 +18582,7 @@ enum {
     X("k5", 0, REGISTER_MASK) \
     X("k6", 0, REGISTER_MASK) \
     X("k7", 0, REGISTER_MASK) \
+    X("mm", 8, 0) \
     X("mm0", 0, 0) \
     X("mm1", 0, 0) \
     X("mm2", 0, 0) \
@@ -18739,6 +18693,7 @@ enum {
     X("rcx", 0, 0) \
     X("rdi", 0, 0) \
     X("rdx", 0, 0) \
+    X("rip", 0, 0) \
     X("rsi", 0, 0) \
     X("rsp", 0, 0) \
     X("segr6", 0, 0) \
@@ -18748,6 +18703,7 @@ enum {
     X("sp", 0, 0) \
     X("spl", 0, 0) \
     X("ss", 0, 0) \
+    X("st", 8, 0) \
     X("st0", 0, 0) \
     X("st1", 0, 0) \
     X("st2", 0, 0) \
@@ -18772,6 +18728,7 @@ enum {
     X("tr5", 0, 0) \
     X("tr6", 0, 0) \
     X("tr7", 0, 0) \
+    X("xmm", 16, 0) \
     X("xmm0", 0, 0) \
     X("xmm1", 0, 0) \
     X("xmm10", 0, 0) \
@@ -18804,6 +18761,7 @@ enum {
     X("xmm7", 0, 0) \
     X("xmm8", 0, 0) \
     X("xmm9", 0, 0) \
+    X("ymm", 16, 0) \
     X("ymm0", 0, 0) \
     X("ymm1", 0, 0) \
     X("ymm10", 0, 0) \
@@ -18873,15 +18831,12 @@ enum {
     X("acquire", PREFIX_INTEL | PREFIX_PLAIN) \
     X("addr16", PREFIX_PLAIN) \
     X("addr32", PREFIX_PLAIN) \
-    X("addr64", PREFIX_PLAIN) \
     X("adword", PREFIX_PLAIN) \
-    X("aqword", PREFIX_PLAIN) \
     X("aword", PREFIX_PLAIN) \
     X("bnd", PREFIX_PLAIN) \
     X("cs", PREFIX_PLAIN) \
     X("data16", PREFIX_PLAIN) \
     X("data32", PREFIX_PLAIN) \
-    X("data64", PREFIX_PLAIN) \
     X("disp16", PREFIX_BRACED) \
     X("disp32", PREFIX_BRACED) \
     X("disp8", PREFIX_BRACED) \
@@ -18899,7 +18854,6 @@ enum {
     X("noimm8s", PREFIX_BRACED) \
     X("nooptimize", PREFIX_BRACED) \
     X("notrack", PREFIX_PLAIN) \
-    X("qword", PREFIX_PLAIN) \
     X("release", PREFIX_INTEL | PREFIX_PLAIN) \
     X("rep", PREFIX_PLAIN) \
     X("repe", PREFIX_PLAIN) \
@@ -19249,6 +19203,39 @@ enum {
     X("tlsldm", 0) \
     X("tlsldm_fdpic", 0) \
     X("tlsldo", 0) \
+    X("tpoff", 0)
+
+#define ASM_X86_GAS_AT_SPECIFIERS(X) \
+    X("abs8", 0) \
+    X("dtpoff", 0) \
+    X("dtprel", 0) \
+    X("got", 0) \
+    X("gotent", 0) \
+    X("gotntpoff", 0) \
+    X("gotoff", 0) \
+    X("gotpcrel", 0) \
+    X("gotpcrel_norelax", 0) \
+    X("gotplt", 0) \
+    X("gotrel", 0) \
+    X("gottpoff", 0) \
+    X("imgrel", 0) \
+    X("indntpoff", 0) \
+    X("ntpoff", 0) \
+    X("pcrel", 0) \
+    X("plt", 0) \
+    X("pltoff", 0) \
+    X("rva", 0) \
+    X("secidx16", 0) \
+    X("secrel32", 0) \
+    X("size", 0) \
+    X("tlscall", 0) \
+    X("tlsdesc", 0) \
+    X("tlsgd", 0) \
+    X("tlsld", 0) \
+    X("tlsldm", 0) \
+    X("tlvp", 0) \
+    X("tlvppage", 0) \
+    X("tlvppageoff", 0) \
     X("tpoff", 0)
 
 #define ASM_AARCH64_GNU_CONDITIONS(X) \

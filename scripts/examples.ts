@@ -8,6 +8,7 @@ import { filesUnder, readTextIfExists, ROOT } from './lib/files.ts';
 import { languageArgs } from './lib/grammars.ts';
 import {
     type ExpectedGroup,
+    type ExpectedLine,
     type FileSet,
     guardDefinitions,
     guardedRows,
@@ -214,12 +215,23 @@ function groupProblem(
     return groups === 0 ? 'the guards guard no group in the checkout' : undefined;
 }
 
+function lineProblem(line: ExpectedLine, source: Source, files: string[]): string | undefined {
+    if (line.verified !== source.commit) {
+        return `verified at ${line.verified}, but ${source.name} is pinned at ${source.commit}; check the line at the pin, then set verified`;
+    }
+    return files.includes(line.file) ? undefined : `${source.name}/${line.file} is not checked out`;
+}
+
 function unexpectedRows(
     paths: string[],
     found: Map<string, number[]>,
     guards: RegExp[],
-): { unexpected: Map<string, number[]>; lines: number; groups: number } {
+    expected: Map<string, number>,
+): { unexpected: Map<string, number[]>; lines: number; groups: number; stale: string[] } {
     const unexpected = new Map<string, number[]>();
+    const stale = [...expected]
+        .filter(([path, row]) => paths.includes(path) && !(found.get(path) ?? []).includes(row))
+        .map(([path, row]) => `${path}:${row + 1} parses without an error`);
     let lines = 0;
     let groups = 0;
     for (const path of paths) {
@@ -228,16 +240,17 @@ function unexpectedRows(
             continue;
         }
         const guarded = guardedRows(readFileSync(path, 'utf8'), guards);
-        const left = rows.filter((row) => !guarded.rows.has(row));
-        if (left.length < rows.length) {
-            lines += rows.length - left.length;
+        const covered = rows.filter((row) => guarded.rows.has(row));
+        if (covered.length > 0) {
+            lines += covered.length;
             groups += guarded.groups;
         }
+        const left = rows.filter((row) => !guarded.rows.has(row) && expected.get(path) !== row);
         if (left.length > 0 || rows.length === 0) {
             unexpected.set(path, left);
         }
     }
-    return { unexpected, lines, groups };
+    return { unexpected, lines, groups, stale };
 }
 
 const sourceLines = new Map<string, string[]>();
@@ -319,6 +332,14 @@ function main(args: string[]): number {
         if (problem !== undefined) {
             continue;
         }
+        for (const line of pins.lines.filter((entry) => entry.source === source.name)) {
+            const stop = lineProblem(line, source, files);
+            report.record(
+                `${line.name}: ${line.file}:${line.row} verified at ${line.verified}`,
+                stop === undefined,
+                stop,
+            );
+        }
         for (const group of pins.groups.filter((entry) => entry.source === source.name)) {
             const stop = groupProblem(group, source, directory, files);
             report.record(
@@ -353,9 +374,22 @@ function main(args: string[]): number {
         const guards = pins.groups
             .filter((group) => group.source === set.source)
             .flatMap((group) => group.guards.map(guardPattern));
+        const marked = new Map(
+            pins.lines
+                .filter((line) => line.source === set.source)
+                .map((line): [string, number] => [
+                    join(SOURCES, line.source, line.file),
+                    line.row - 1,
+                ]),
+        );
         for (const language of set.languages) {
             const found = errors.get(language) ?? new Map<string, number[]>();
-            const { unexpected, lines, groups } = unexpectedRows(paths, found, guards);
+            const { unexpected, lines, groups, stale } = unexpectedRows(
+                paths,
+                found,
+                guards,
+                marked,
+            );
             const failing = paths.filter((path) => unexpected.has(path));
             const expected = lines > 0 ? `, ${lines} line(s) expected in ${groups} group(s)` : '';
             let details = summary
@@ -364,9 +398,12 @@ function main(args: string[]): number {
             if (paths.length === 0) {
                 details = 'the file set names no file';
             }
+            if (stale.length > 0) {
+                details = [details, ...stale].filter((part) => part !== '').join('\n');
+            }
             report.record(
                 `${set.name} (${language}): ${failing.length} of ${paths.length} file(s) with errors${expected}`,
-                paths.length > 0 && failing.length === 0,
+                paths.length > 0 && failing.length === 0 && stale.length === 0,
                 details,
             );
         }

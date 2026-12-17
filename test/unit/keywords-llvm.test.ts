@@ -20,6 +20,7 @@ import {
     targetBranches,
     variantEntries,
     withoutMasmBlocks,
+    x86AtSpecifiers,
     x86Decorators,
     x86EncodingSuffixes,
     x86IntelWords,
@@ -37,6 +38,7 @@ const AARCH64_PARSER = 'llvm/lib/Target/AArch64/AsmParser/AArch64AsmParser.cpp';
 const ARM_PARSER = 'llvm/lib/Target/ARM/AsmParser/ARMAsmParser.cpp';
 const ARM_ASM_INFO = 'llvm/lib/Target/ARM/MCTargetDesc/ARMMCAsmInfo.cpp';
 const ASM_INFO = 'llvm/lib/MC/MCAsmInfo.cpp';
+const X86_ASM_INFO = 'llvm/lib/Target/X86/MCTargetDesc/X86MCAsmInfo.cpp';
 const MACH_O = 'llvm/lib/MC/MCSectionMachO.cpp';
 
 const CPP_SOURCE = `
@@ -674,6 +676,31 @@ bool ARMAsmParser::parsePrefix(ARM::Specifier &Spec) {
                 from: 'return PE.Spelling == IDVal;',
                 to: 'return IDVal.equals_insensitive(PE.Spelling);',
                 stops: 'parsePrefix no longer compares a relocation as written',
+            },
+        ],
+    },
+    {
+        name: 'x86AtSpecifiers',
+        read: x86AtSpecifiers,
+        files: {
+            [X86_ASM_INFO]: `
+constexpr EnumStringDef<MCAsmInfo::AtSpecifierKind> AtSpecifierDefs[] = {
+    {{"PLT"}, X86::S_PLT},
+    {{"tlscall"}, X86::S_TLSCALL},
+};
+void f() {
+  initializeAtSpecifiers(atSpecifiers);
+}
+`,
+            [ASM_INFO]: 'auto It = NameToAtSpecifier.find(Name.lower());\n',
+        },
+        expected: [['plt', []], ['tlscall', []]],
+        breakages: [
+            {
+                file: X86_ASM_INFO,
+                from: 'initializeAtSpecifiers(atSpecifiers);',
+                to: '',
+                stops: 'no x86 target reads @ specifiers',
             },
         ],
     },

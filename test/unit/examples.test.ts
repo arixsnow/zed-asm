@@ -58,6 +58,7 @@ test('a pin file parses into its sources and file sets', () => {
             languages: ['asm_x86_gas', 'asm_auto'],
         }],
         groups: [],
+        lines: [],
     });
 });
 
@@ -271,6 +272,40 @@ test('a group section names its source, its guards and the commit they were veri
     ];
     for (const [group, message] of cases) {
         assertThrowsIncluding(() => parsePins(`${VALID}\n${group}`), message);
+    }
+});
+
+const EXPECT = [
+    '[expect "kernel bad line"]',
+    '    source = kernel',
+    '    file = arch/x86/a.S',
+    '    row = 12',
+    '    reason = takes a quoted string',
+    `    verified = ${COMMIT}`,
+    '',
+].join('\n');
+
+test('an expect section names one source line that errors, its reason and its commit', () => {
+    assert.deepStrictEqual(parsePins(`${VALID}\n${EXPECT}`).lines, [{
+        name: 'kernel bad line',
+        source: 'kernel',
+        file: 'arch/x86/a.S',
+        row: 12,
+        reason: 'takes a quoted string',
+        verified: COMMIT,
+    }]);
+    const cases: [string, string][] = [
+        [EXPECT.replace('source = kernel', 'source = other'), 'names source "other"'],
+        [EXPECT.replace('row = 12', 'row = 0'), 'row must be a line number from 1'],
+        [EXPECT.replace('arch/x86/a.S', 'arch/*.S'), 'file must be a path relative'],
+        [EXPECT.replace('    reason = takes a quoted string\n', ''), 'must set reason once'],
+        [
+            EXPECT.replace(`verified = ${COMMIT}`, 'verified = main'),
+            'verified must be a full commit id',
+        ],
+    ];
+    for (const [expect, message] of cases) {
+        assertThrowsIncluding(() => parsePins(`${VALID}\n${expect}`), message);
     }
 });
 

@@ -90,8 +90,6 @@ module.exports = (ctx) => ({
         identifier: () => ctx.lexical.identifier,
         _dot_identifier: () => ctx.lexical.dotIdentifier,
 
-        escape_sequence: () => token.immediate(seq('\\', ctx.lexical.escape)),
-
         _body_items: ($) => seq($._line_end, repeat(choice($._item, $.label_block))),
         body: ($) => $._body_items,
         unclosed_body: ($) => $._body_items,

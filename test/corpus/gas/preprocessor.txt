@@ -408,3 +408,24 @@ A # in the first column, then a number, is a line marker
     line: (integer))
   (comment_block
     (comment_line)))
+
+================================================================================
+The rest of a line marker is ignored text
+================================================================================
+
+# 1 bit (last block flag)
+# 2 "f.c" 1 junk
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    (ignored_text))
+  (line_marker
+    directive: (preproc_directive)
+    line: (integer)
+    file: (string)
+    flag: (integer)
+    (ignored_text)))

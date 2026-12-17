@@ -238,12 +238,55 @@ The operands are names, numbers, strings, registers, `$`, `$$` and parenthesized
 
 ## Assembler tokens
 
-`asm/stdscan.c` `stdscan`. These differ from the preprocessor tokens:
+`asm/stdscan.c` `stdscan_token`. These differ from the preprocessor tokens:
 
 - A name that is a keyword reads as its keyword: register, instruction, prefix, size word or
   special word. The keyword tables come from nasm ([scanner.md](../scanner.md#sources)).
 - `{` to `}` is one decorator or braced-constant token.
-- `.` anywhere in a number makes it a float.
+- A number is a digit, or `$` and a digit (`dollarhex`, on by default in `reset_global_defaults`),
+  then letters, digits, `_` and `.`, with a sign after `e` or `p`. It is a float when it holds `.`
+  or `p`, or an `e` before any `h` or `x` that a sign follows or that no `h` or `x` follows later.
+  Otherwise it is an integer.
+
+Integers, `nasmlib/readnum.c` `readnum`. The radix letters (`radix_letter`) are `b` and `y` for 2,
+`o` and `q` for 8, `d` and `t` for 10, `h` and `x` for 16, in any case. `_` may stand anywhere among
+the digits.
+
+| Form   | Text                                                | Example                 |
+| ------ | --------------------------------------------------- | ----------------------- |
+| prefix | `0`, a radix letter, then at least one digit or `_` | `0x1f`, `0b101`, `0q17` |
+| `$`    | `$`, then hex digits                                | `$0ff`                  |
+| suffix | digits, then a radix letter                         | `0ffh`, `101b`, `17o`   |
+| plain  | decimal digits                                      | `12`, `1_000`           |
+
+When a number has both a prefix and a suffix, the higher radix wins and the other letter is a
+digit: `0x1b` is hex 1b, and `0b1h` is hex b1. Equal radixes, or a digit outside the radix, are an
+error.
+
+Floats, `asm/floats.c` `float_const`:
+
+| Form         | Text                                                                                                                                                                                                  | Example             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| decimal      | digits, `.`, digits, and an optional exponent of `e`, a sign and digits (`ieee_flconvert`)                                                                                                            | `1.5`, `1e10`, `1.` |
+| radix prefix | `0x` `0h` `0o` `0q` `0b` `0y` or `$`, digits of that radix with an optional `.`, and an optional exponent of `p`, a sign and decimal digits (`ieee_flconvert_bin`). `0d` and `0t` take a decimal body | `0x1.8p3`, `0b1.1`  |
+| packed BCD   | decimal digits then `p`, or `0p` then decimal digits (`to_packed_bcd`)                                                                                                                                | `1234p`, `0p1234`   |
+
+`__?nan?__`, `__?qnan?__`, `__?snan?__` and `__?infinity?__` are special names that read as floats.
+
+Backquote strings, `asm/quote.c` `nasm_unquote_anystr`. `'...'` and `"..."` take no escapes.
+
+| Escape                                                     | Value                                              |
+| ---------------------------------------------------------- | -------------------------------------------------- |
+| `\a` `\b` `\e` `\f` `\n` `\r` `\t` `\v`                    | the control character                              |
+| `\` and 1 to 3 octal digits, `\o` and 1 to 3 octal digits  | the byte                                           |
+| `\x` and 1 or 2 hex digits, `\d` and 1 to 3 decimal digits | the byte                                           |
+| `\u` and 1 to 4 hex digits, `\U` and 1 to 8                | the character in UTF-8                             |
+| `\x{...}`, `\o{...}`, `\d{...}`, `\u{...}`, `\U{...}`      | the same, with any number of digits between braces |
+| `\^` and a character                                       | the control character (`\^?` is DEL)               |
+| `\` and any other character                                | the character                                      |
+
+A numeric escape with no digit, or a braced one without its `}`, is no escape: the backslash is
+dropped and the rest reads as text.
 
 ## Directives
 

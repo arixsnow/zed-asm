@@ -123,6 +123,16 @@ module.exports = (ctx) => {
                             field('amount', $._shift_amount),
                         ),
                         seq(
+                            field(
+                                'operator',
+                                choice($._symbol, $._macro_argument, $.concatenation),
+                            ),
+                            field(
+                                'amount',
+                                choice($.immediate, alias($._arm_register, $.register)),
+                            ),
+                        ),
+                        seq(
                             field('operator', alias($._extend_word, $.shift_operator)),
                             optional(
                                 seq(
@@ -353,7 +363,7 @@ module.exports = (ctx) => {
                 ($) => alias($._arm_register, $.register),
                 ($) => $.register_list,
             ],
-            _run_symbol_piece: [($) => alias($._arm_register, $.register)],
+            _run_value_piece: [($) => alias($._arm_register, $.register)],
             ...(positionalArguments
                 ? { _glue_head: [($) => alias($._darwin_argument, $.macro_argument)] }
                 : {}),

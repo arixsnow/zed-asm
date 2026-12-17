@@ -338,3 +338,72 @@ A C macro call glued to a name is a concatenation
         arguments: (argument_list
           argument: (identifier)))
       (identifier))))
+
+================================================================================
+C macro call arguments read names as cpp does: letters, digits and _
+================================================================================
+
+FOO (.L1, a.b, a?b, $x)
+.long BAR(.L2+4)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (argument
+        (identifier))
+      argument: (argument
+        (identifier)
+        (identifier))
+      argument: (argument
+        (identifier)
+        (identifier))
+      argument: (argument
+        (identifier))))
+  (directive
+    name: (directive_name)
+    argument: (macro_call
+      function: (identifier)
+      arguments: (argument_list
+        argument: (argument
+          (identifier)
+          (integer))))))
+
+================================================================================
+A name glued to ( inside a .macro call argument is a C macro call, as cpp expands it first
+================================================================================
+
+ALTERNATIVE "", __stringify(a; b), X
+m (a, b)
+m x(a, b), c
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (string)
+      argument: (macro_call
+        function: (identifier)
+        arguments: (argument_list
+          argument: (argument
+            (identifier)
+            (identifier))))
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (identifier)
+      argument: (identifier)))
+  (macro_call
+    function: (identifier)
+    arguments: (argument_list
+      argument: (macro_call
+        function: (identifier)
+        arguments: (argument_list
+          argument: (identifier)
+          argument: (identifier)))
+      argument: (identifier))))

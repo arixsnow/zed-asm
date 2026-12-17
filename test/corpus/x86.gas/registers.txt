@@ -68,7 +68,7 @@ Register names come from every GNU assembler, indexes in any GNU integer form
 ================================================================================
 
 fadd %st(0x1), %st(01)
-movq %mm(7), %xmm(15)
+movq %mm7, %xmm15
 movl %eflags, %fs.base
 
 --------------------------------------------------------------------------------

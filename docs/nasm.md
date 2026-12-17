@@ -29,9 +29,10 @@ The grammar reads all of them, as labels and in operands.
 
 ## Registers
 
-The register names are nasm's, generated from `x86/regs.dat` by nasm's own `regs.pl`. The registers
-yasm reads and nasm does not, its `rip` and its register groups (`st(1)`, `xmm(3)`), are symbols to
-nasm and so symbols here.
+The register names are the union of nasm's, generated from `x86/regs.dat` by nasm's own `regs.pl`,
+and yasm's register table (`modules/arch/x86/x86regtmod.gperf`). So yasm's `rip` and its register
+groups are registers: `st`, `mm`, `xmm` and `ymm` alone, and with an index in parentheses
+(`st(1)`, `xmm(3)`), which yasm's NASM parser reads (`nasm-parse.c` `parse_operand`).
 
 | Family              | Names                                                                                             | nasm                          | yasm                                                                   |
 | ------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------- |

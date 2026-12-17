@@ -654,3 +654,50 @@ fmov d0, #.5
     operand: (register)
     operand: (immediate
       value: (float))))
+
+================================================================================
+A name or macro argument may stand where a shift word stands, before a shift amount
+================================================================================
+
+.macro m pull, rnd
+eors x0, x1, x2, S2LO #8
+mov x3, x30, PULL #\pull
+and x1, x1, x1, \rnd #1
+.endm
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_definition
+    name: (identifier)
+    parameter: (parameter
+      name: (identifier))
+    parameter: (parameter
+      name: (identifier))
+    body: (body
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (register)
+        operand: (register)
+        operand: (register)
+        operand: (shift
+          operator: (identifier)
+          amount: (immediate
+            value: (integer))))
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (register)
+        operand: (register)
+        operand: (shift
+          operator: (identifier)
+          amount: (immediate
+            value: (macro_argument))))
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (register)
+        operand: (register)
+        operand: (register)
+        operand: (shift
+          operator: (macro_argument)
+          amount: (immediate
+            value: (integer)))))))

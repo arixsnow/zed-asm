@@ -183,7 +183,7 @@ test('every generated x86 GAS register reads as a register with % and in noprefi
             ['%st(0x7ULL)', true],
             ['%st(1lu)', false],
             ['%st(1uu)', false],
-            ['%xmm(017)', true],
+            ['%xmm(017)', false],
             ['%xmm(020)', false],
         ]);
         check(failures, grammar, noprefix, [
@@ -197,7 +197,7 @@ test('every generated x86 GAS register reads as a register with % and in noprefi
     assert.deepStrictEqual(failures, []);
 });
 
-const NOT_NASM_REGISTERS = ['rip', 'st', 'eiz', 'eflags', 'flat', 'r8l', 'xmm32', 'cr32'];
+const NOT_NASM_REGISTERS = ['eiz', 'eflags', 'flat', 'r8l', 'xmm32', 'cr32'];
 
 test('every generated NASM register reads as a register, and nothing else does', () => {
     const failures: string[] = [];

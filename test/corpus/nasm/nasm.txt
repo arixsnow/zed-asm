@@ -220,3 +220,58 @@ vaddps zmm0{k\
         decorator: (decorator))
       operand: (register)
       operand: (register))))
+
+================================================================================
+Backquote escapes in decimal, octal with o, and braced forms
+================================================================================
+
+db `\d065\x{41}\o101\u{263a}\^A`
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (string
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence))))
+
+================================================================================
+A word before a paste is a concatenation head, register name or not
+================================================================================
+
+%macro m 2
+movd xmm%1, %2
+movd eax%1, %2
+movq xmm %+ %1, [rax]
+%endmacro
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_definition
+    name: (identifier)
+    parameters: (parameter_count)
+    body: (body
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (concatenation
+          (identifier)
+          (macro_argument))
+        operand: (macro_argument))
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (concatenation
+          (identifier)
+          (macro_argument))
+        operand: (macro_argument))
+      (instruction
+        mnemonic: (mnemonic)
+        operand: (concatenation
+          (identifier)
+          (macro_argument))
+        operand: (memory_operand
+          address: (register))))))

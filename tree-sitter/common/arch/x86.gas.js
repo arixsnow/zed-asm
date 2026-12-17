@@ -201,11 +201,11 @@ module.exports = (ctx) => {
                 : {}),
         },
         choices: {
-            _run_symbol_piece: [
+            _run_value_piece: [
                 ($) => alias($._percent_name, $.register),
                 ($) => alias($._register, $.register),
             ],
-            _run_other_piece: [($) => $.decorator],
+            _run_mark_piece: [($) => $.decorator],
             _x86_register: [
                 ($) => decorates(alias($._percent_name, $.register)),
                 ($) => decorates(alias($._register_call, $.register)),

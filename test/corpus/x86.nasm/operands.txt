@@ -51,12 +51,10 @@ push: nop
       mnemonic: (mnemonic))))
 
 ================================================================================
-Names that are not NASM registers are symbols
+Names that are neither nasm nor yasm registers are symbols
 ================================================================================
 
-lea rax, [rip+8]
 mov eax, eiz
-fld st
 mov eax, eflags
 mov eax, flat
 
@@ -66,16 +64,6 @@ mov eax, flat
   (instruction
     mnemonic: (mnemonic)
     operand: (register)
-    operand: (memory_operand
-      address: (binary_expression
-        left: (identifier)
-        right: (integer))))
-  (instruction
-    mnemonic: (mnemonic)
-    operand: (register)
-    operand: (identifier))
-  (instruction
-    mnemonic: (mnemonic)
     operand: (identifier))
   (instruction
     mnemonic: (mnemonic)
@@ -651,7 +639,7 @@ mov ax, [var2 wrt bar]
     operand: (memory_operand
       address: (relocation
         symbol: (identifier)
-        specifier: (identifier))))
+        specifier: (register))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)
@@ -660,7 +648,7 @@ mov ax, [var2 wrt bar]
         symbol: (relocation
           symbol: (identifier)
           specifier: (special_symbol))
-        specifier: (identifier))))
+        specifier: (register))))
   (instruction
     mnemonic: (mnemonic)
     operand: (register)
@@ -720,3 +708,33 @@ cxx {%1 {dfv=%2}}
       argument: (argument_list
         (macro_argument)
         (decorator)))))
+
+================================================================================
+yasm's register table: rip, and st, mm, xmm and ymm alone or with an index
+================================================================================
+
+lea rax, [rip+8]
+fld st
+fadd st(1)
+movq mm(1), xmm(2)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (instruction
+    mnemonic: (mnemonic)
+    operand: (register)
+    operand: (memory_operand
+      address: (binary_expression
+        left: (register)
+        right: (integer))))
+  (instruction
+    mnemonic: (mnemonic)
+    operand: (register))
+  (instruction
+    mnemonic: (mnemonic)
+    operand: (register))
+  (instruction
+    mnemonic: (mnemonic)
+    operand: (register)
+    operand: (register)))

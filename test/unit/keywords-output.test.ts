@@ -142,7 +142,7 @@ test('header stops on a character string that is not printable ASCII', () => {
 
 test('unlexed keeps the names an identifier cannot read whole, with their flags', () => {
     const names = keywords({ '4byte_literals': ['CASE_NO_UPPER'], regular: [], 'a.b': [] });
-    assert.deepStrictEqual(unlexed(names, /[a-z_]+/).entries(), [
+    assert.deepStrictEqual(unlexed(names, [/[a-z_]+/]).entries(), [
         ['4byte_literals', ['CASE_NO_UPPER']],
         ['a.b', []],
     ]);

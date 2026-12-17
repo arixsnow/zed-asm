@@ -7,13 +7,15 @@ import { createRequire } from 'node:module';
 const load = createRequire(import.meta.url);
 const { lineJoins } = load('../../tree-sitter/common/joins.js');
 const lexical = load('../../tree-sitter/common/lexical.js');
+const NASM = lexical.nasm({ dialect: 'X86_NASM', archs: ['x86'] });
+const GAS = lexical.gas({ dialect: 'ARM', archs: ['arm'] });
 const { joinTolerant, nonEmptyRegex } = lineJoins(false);
 
 const JOIN = '\\\n';
 
 const CASES: [string, string[], string[]][] = [
     ['\\r?\\n', ['\n', '\r\n', `\r${JOIN}\n`], [`${JOIN}\n`, JOIN, '']],
-    [lexical.nasm.identifier.source, [
+    [NASM.identifier.source, [
         'eax',
         '$eax',
         `$${JOIN}eax`,
@@ -43,8 +45,8 @@ test('a join-tolerant terminal takes a join between two characters, never at eit
 
 test('a GNU join may hold blanks before its newline, as cpp splices, and a NASM join may not', () => {
     const gnu = lineJoins(true);
-    const identifier = new RegExp(`^(?:${gnu.nonEmptyRegex(lexical.gas.identifier.source)})$`);
-    const argument = new RegExp(`^(?:${gnu.nonEmptyRegex(lexical.gas.macroName.source)})$`);
+    const identifier = new RegExp(`^(?:${gnu.nonEmptyRegex(GAS.identifier.source)})$`);
+    const argument = new RegExp(`^(?:${gnu.nonEmptyRegex(GAS.macroName.source)})$`);
     for (const join of ['\\\n', '\\ \t\n', '\\\r\n', '\\ \r\n']) {
         assert.ok(gnu.extra.test(join), JSON.stringify(join));
         assert.ok(identifier.test(`fo${join}o`), JSON.stringify(join));

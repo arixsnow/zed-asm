@@ -18,13 +18,13 @@ syntax parser is not a source, because x86 (GAS) reads for GNU as and clang.
 
 `nasm-pp.c` `tokenise`. The character classes are in `modules/preprocs/nasm/nasm.h`.
 
-| Token    | Difference from nasm                                                                        |
-| -------- | ------------------------------------------------------------------------------------------- |
-| name     | ASCII only. A name starts with a letter, `_`, `.`, `?` or `@`                               |
-| string   | `'...'` and `"..."` only. A backquote is an operator                                        |
-| number   | a digit or `$`, then letters and digits. `_` and `.` end the number                         |
-| percent  | `%1`, `%+1`, `%-1`, `%{...}`, `%name`, `%!name`, `%%name`, `%$name`, and a lone `%` or `%%` |
-| operator | the two-character operators of nasm, without `<<<`, `>>>` and `<=>`                         |
+| Token    | Difference from nasm                                                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| name     | ASCII only. A name starts with a letter, `_`, `.`, `?` or `@`                                                                                                                                                            |
+| string   | `'...'` and `"..."` only. A backquote is an operator                                                                                                                                                                     |
+| number   | decimal `12`, binary `101b`, octal `17q` or `17o`, hex `0ffh`, `0xff`, or `$` and a digit followed by at least one hex digit (`$0f`). The letters take any case. `_` may follow the first digit in binary, octal and hex |
+| percent  | `%1`, `%+1`, `%-1`, `%{...}`, `%name`, `%!name`, `%%name`, `%$name`, and a lone `%` or `%%`                                                                                                                              |
+| operator | the two-character operators of nasm, without `<<<`, `>>>` and `<=>`                                                                                                                                                      |
 
 ## Preprocessor directives
 
@@ -63,13 +63,13 @@ or blanks. Each is a string, a name, `name=value` or an expression.
 
 `nasm-token.re`.
 
-| Token   | Form                                                                                                                                   |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| number  | decimal `12`, binary `101b`, octal `17q` or `17o`, hex `0ffh`, `$0ff` or `0xff`. `_` may stand between digits in binary, octal and hex |
-| float   | digits, `.`, optional digits, optional `e` exponent                                                                                    |
-| name    | `[A-Za-z_?@][A-Za-z0-9_$#@~.?]*`, a `.` name for a local label, or `$` and name characters                                             |
-| string  | `'...'` or `"..."`                                                                                                                     |
-| comment | `;` to the line end                                                                                                                    |
+| Token   | Form                                                                                                                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| number  | decimal `12`, binary `101b`, octal `17q` or `17o`, hex `0ffh`, `0xff`, or `$` and a digit followed by at least one hex digit (`$0f`). The letters take any case. `_` may follow the first digit in binary, octal and hex |
+| float   | digits, `.`, optional digits, and an optional exponent of `e` or `E`, a sign and at least one digit                                                                                                                      |
+| name    | `[A-Za-z_?@][A-Za-z0-9_$#@~.?]*`, a `.` name for a local label, or `$` and name characters                                                                                                                               |
+| string  | `'...'` or `"..."`                                                                                                                                                                                                       |
+| comment | `;` to the line end                                                                                                                                                                                                      |
 
 There are no decorators. A `{` is an error.
 

@@ -48,6 +48,7 @@ struct Budget {
 struct Reading {
     bool read[FOLLOWING + 1];
     bool call_spans;
+    bool comment_ends_input;
 };
 
 struct ErrorLog {
@@ -112,6 +113,15 @@ static void mark_comment(struct Check *check, TSNode node)
     }
 }
 
+static bool comment_ends_input(const struct Check *check, TSNode node)
+{
+    const char *type = ts_node_type(node);
+
+    return ts_node_start_point(node).row == 0
+        && ts_node_end_byte(node) == check->text.length
+        && (strcmp(type, "block_comment") == 0 || strcmp(type, "preproc_comment") == 0);
+}
+
 static void read_ignored(struct Reading *reading, uint32_t first, uint32_t last)
 {
     uint32_t row = first > 0 ? first : 1;
@@ -131,6 +141,9 @@ static void read_tree(struct Check *check, TSTreeCursor *cursor, bool inside_err
     TSPoint end = ts_node_end_point(node);
     const char *type = ts_node_type(node);
 
+    if (comment_ends_input(check, node)) {
+        reading->comment_ends_input = true;
+    }
     if (ts_node_is_extra(node)) {
         mark_comment(check, node);
         return;
@@ -231,7 +244,7 @@ static bool error_before_line_end(struct Check *check, uint32_t last_row)
 
 static enum Outcome parse(struct Check *check)
 {
-    struct Reading reading = {.read = {false}, .call_spans = false};
+    struct Reading reading = {.read = {false}, .call_spans = false, .comment_ends_input = false};
     TSTree *tree = parse_text(check);
     TSTreeCursor cursor;
     uint32_t last_row = 0;
@@ -245,6 +258,9 @@ static enum Outcome parse(struct Check *check)
     read_tree(check, &cursor, false, &reading);
     ts_tree_cursor_delete(&cursor);
     ts_tree_delete(tree);
+    if (reading.comment_ends_input) {
+        return LINES_READ;
+    }
     last_row = joins(check) ? 1U : 0U;
     row = last_row + 2;
     while (row <= FOLLOWING) {

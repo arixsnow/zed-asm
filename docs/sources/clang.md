@@ -23,16 +23,49 @@ Each target's comment and separator strings are in its `MCTargetDesc/*MCAsmInfo.
 
 ## Tokens
 
-`AsmLexer::LexIdentifier`, `LexDigit`, `LexQuote` and `LexSingleQuote`.
+`AsmLexer::LexToken`, `LexIdentifier`, `LexDigit`, `LexFloatLiteral`, `LexHexFloatLiteral`,
+`LexQuote`, `LexSingleQuote` and `LexSlash`, `AsmLexer.h` `isIdentifierChar`, and the target's
+`MCAsmInfo`. The MASM, HLASM and Motorola modes are off on these targets.
 
-- A name starts with a letter, `_` or `.`, and continues with letters, digits, `_`, `$`, `.` and
-  `?`. ASCII only. `MCAsmInfo` keeps `$`, `@` and `?` from starting a name on ELF and Apple targets,
-  and `@` from continuing one.
+Names:
+
+- A name starts with an ASCII letter, `_` or `.`, and continues with ASCII letters, digits, `_`,
+  `$`, `.` and `?`. A byte from 128 up is an error ("invalid character in input").
+- `@` continues a name where the target reads `@` specifiers and `@` is not its comment string
+  (`AllowAtInIdentifier`): x86 on every object format, and AArch64 COFF. Not AArch64 ELF or
+  Mach-O, and not AArch32.
+- `$`, `@` and `?` start no name (only MASM sets `AllowDollarAtStartOfIdentifier` and the others).
+  Where a name is read, `AsmParser::parseIdentifier` joins a `$` or `@` with an identifier or
+  integer right after it, so `$foo`, `$1` and `@feat.00` are names.
 - `.` alone is the location.
-- A string is `"..."` with backslash escapes. `'c'` is a character constant.
-- Numbers are decimal, `0x` hex, `0b` binary, octal with a leading `0`, floats, and hex floats
-  with a `p` exponent. `1b` and `1f` refer to local labels. Suffix forms such as `0ffh` are read
-  only in Microsoft inline assembly.
+
+Numbers:
+
+| Form                  | Text                                                                                                                                                                                           | Example              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| decimal               | `1` to `9`, then digits                                                                                                                                                                        | `12`                 |
+| octal                 | `0`, then digits. An `8` or `9` is an error                                                                                                                                                    | `017`, `0`           |
+| hex                   | `0x` or `0X`, then at least one hex digit                                                                                                                                                      | `0x1f`               |
+| binary                | `0b` or `0B`, then at least one binary digit. `0b` followed by no digit is `0` and the name `b`                                                                                                | `0b101`              |
+| integer suffix        | after any integer: `U`, then up to two `L`, in any case, ignored (`SkipIgnoredIntegerSuffix`). `1LU` is an error                                                                               | `1u`, `1ULL`         |
+| local label reference | an integer, then the name `b` or `f`, which may carry an `@` specifier (`AsmParser::parsePrimaryExpr`). The lexer skips blanks, so `1 b` is one too                                            | `1b`, `0f`, `1b@PLT` |
+| float                 | `0` or a decimal number, then `.` and digits, or a decimal number, then `e`. Then an optional `e` or `E`, a sign and digits, which may be missing. A sign right after the fraction is an error | `1.5`, `0.5`, `1e3`  |
+| dot float             | `.` and digits, when no name character follows them or an `e` does                                                                                                                             | `.5`, `.5e3`         |
+| hex float             | `0x`, hex digits, an optional `.` and hex digits, one digit at least, then `p` or `P`, a sign and decimal digits                                                                               | `0x1.8p3`, `0x.8p1`  |
+
+A float in an expression is its IEEE double's bits as an integer. The float directives
+(`parseRealValue`) take an optional sign, then an integer, a float, or `inf`, `infinity` or `nan` in
+any case.
+
+Strings and character constants:
+
+- `"..."` runs to its closing quote, across lines (`LexQuote`). `parseEscapedString` warns at a line
+  end inside it ("unterminated string; newline inserted").
+- Escapes (`parseEscapedString`): `\b`, `\f`, `\n`, `\r`, `\t`, `\"` and `\\`, `\` and 1 to 3
+  octal digits, and `\x` with at least one hex digit. Any other escape is an error.
+- `'c'` and `'\c'` are character constants, and the closing quote is required (`LexSingleQuote`).
+  `\t`, `\n`, `\b`, `\f`, `\r` and `\'` give their value, and any other character itself.
+- `/*` without its `*/` is an error ("unterminated comment").
 
 ## Statements
 

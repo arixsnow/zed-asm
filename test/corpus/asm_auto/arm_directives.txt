@@ -70,3 +70,22 @@ CFI escape items, with a blank before the parenthesis
       function: (identifier)
       arguments: (argument_list
         argument: (integer)))))
+
+================================================================================
+A # before an ELF symbol type, which AArch64 and AArch32 read mid-line
+================================================================================
+
+.type _start,#function
+.type f, #object
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type))
+  (directive
+    name: (directive_name)
+    argument: (identifier)
+    argument: (symbol_type)))

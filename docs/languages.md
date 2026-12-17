@@ -16,7 +16,7 @@ exact. Each one follows the assemblers of one architecture and one dialect:
 
 | Language    | Reads                                                         |
 | ----------- | ------------------------------------------------------------- |
-| ARM         | AArch64 and AArch32 for GNU as and clang on ELF               |
+| ARM         | AArch64 and AArch32 for GNU as and clang on ELF and COFF      |
 | ARM (Apple) | arm64 for Apple's clang, where `;` starts a comment           |
 | x86 (GAS)   | x86 in GNU syntax, AT&T or Intel flavor, for GNU as and clang |
 | x86 (NASM)  | x86 in NASM syntax, for nasm and yasm                         |

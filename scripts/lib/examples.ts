@@ -31,10 +31,20 @@ export interface ExpectedGroup {
     verified: string;
 }
 
+export interface ExpectedLine {
+    name: string;
+    source: string;
+    file: string;
+    row: number;
+    reason: string;
+    verified: string;
+}
+
 export interface Pins {
     sources: Source[];
     files: FileSet[];
     groups: ExpectedGroup[];
+    lines: ExpectedLine[];
 }
 
 export interface GuardedRows {
@@ -72,6 +82,8 @@ const BRANCH = /^\S+$/;
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const GLOB = /^(?![/!])\S*[^\s/]$/;
 const GUARD = /^[A-Za-z_*][A-Za-z0-9_*]*$/;
+const FILE = /^(?![/!])[^\s*?[]*[^\s/*?[]$/;
+const ROW = /^[1-9][0-9]*$/;
 const DIRECTIVE = /^\s*#\s*(ifdef|ifndef|if|elifdef|elifndef|elif|else|endif)\b\s*(.*?)\s*$/;
 const DEFINED = /^(!\s*)?defined\s*(?:\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))$/;
 const NAME = /^([A-Za-z_]\w*)$/;
@@ -81,6 +93,7 @@ const KEYS: Record<string, readonly string[]> = {
     source: ['url', 'branch', 'commit'],
     files: ['source', 'include', 'exclude', 'language'],
     group: ['source', 'guard', 'verified'],
+    expect: ['source', 'file', 'row', 'reason', 'verified'],
 };
 
 function fail(where: string, problem: string): never {
@@ -246,6 +259,33 @@ function expectedGroup(section: Section, sources: Source[]): ExpectedGroup {
     };
 }
 
+function expectedLine(section: Section, sources: Source[]): ExpectedLine {
+    const owner = one(section, 'source');
+    if (!sources.some((candidate) => candidate.name === owner)) {
+        fail(label(section), `names source "${owner}", which no [source] section defines`);
+    }
+    return {
+        name: section.name,
+        source: owner,
+        file: checked(
+            section,
+            'file',
+            one(section, 'file'),
+            FILE,
+            'a path relative to the source root',
+        ),
+        row: Number(checked(section, 'row', one(section, 'row'), ROW, 'a line number from 1')),
+        reason: one(section, 'reason'),
+        verified: checked(
+            section,
+            'verified',
+            one(section, 'verified'),
+            COMMIT,
+            'a full commit id',
+        ),
+    };
+}
+
 export function parsePins(text: string): Pins {
     const found = sections(text);
     const sources = found.filter((section) => section.kind === 'source').map(source);
@@ -263,7 +303,10 @@ export function parsePins(text: string): Pins {
     const groups = found
         .filter((section) => section.kind === 'group')
         .map((section) => expectedGroup(section, sources));
-    return { sources, files, groups };
+    const lines = found
+        .filter((section) => section.kind === 'expect')
+        .map((section) => expectedLine(section, sources));
+    return { sources, files, groups, lines };
 }
 
 export function guardPattern(guard: string): RegExp {

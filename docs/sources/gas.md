@@ -1,7 +1,8 @@
 # GNU as
 
 How GNU as reads a source file, from the binutils head in `references/binutils/gas`. Each section
-names the routines it is taken from. The targets are i386 and x86-64, AArch64 and AArch32 on ELF.
+names the routines it is taken from. The targets are i386 and x86-64, AArch64 and AArch32, in every
+build `configure.tgt` lists for them except a.out ([Directive arguments](#directive-arguments)).
 
 ## Input scrubbing
 
@@ -40,7 +41,8 @@ Comments:
 - `#` in the first column, followed by optional blanks and a digit, is a line marker from cpp
   (`# 12 "file.c"`). It becomes `.linefile`.
 - `/*` starts a comment that ends at `*/`, across lines. On x86, where `/` is a line comment
-  character, `/*` still starts such a comment.
+  character, `/*` still starts such a comment. Without a `*/` the comment runs to the end of the
+  input, with a warning ("end of file in comment").
 - `//` starts a comment to the line end on AArch64 and AArch32 (`DOUBLESLASH_LINE_COMMENTS`).
 
 On AArch32 ELF, `@` is not a comment character in a `.symver` line.
@@ -80,31 +82,99 @@ A `.name` that is neither a pseudo-op nor a macro is an error.
 
 ## Names
 
-`expr.c` `get_symbol_name`.
-
-`read.c` `lex_type`.
+`read.c` `lex_type`, `expr.c` `get_symbol_name`, and the target environment headers
+(`config/te-*.h`, included through `as.h`).
 
 - A name starts with a letter, `_`, `.`, `$` or a byte from 128 to 255, and continues with these
-  and digits. None of the three targets changes the table.
-- `"..."` is a quoted name and may hold any character, with backslash escapes.
+  and digits. The grammar keeps names to ASCII ([grammar.md](../grammar.md)).
+- PE builds (`te-pe.h`, which `te-pep.h`, `te-wince-pe.h` and `te-pepaarch64.h` include: Cygwin,
+  MinGW, Windows NT and Windows CE on i386, x86-64, AArch32 and AArch64) also start and continue a
+  name with `@`, so `_f@8` is one name. On AArch32 `@` is the comment character, and the scrubber
+  removes the comment first.
+- Interix builds (`te-interix.h`, i386 only) continue a name with `@`, and start and continue one
+  with `?`.
+- `obj_elf_symver` reads the version name of `.symver` with `@` as a name character.
+- `.` alone is the location (`operand`). `.startof.(name)` and `.sizeof.(name)` are operators.
+- `"..."` is a quoted name. It holds any character up to its closing quote. `\"` and `\\` stand for
+  the character, and any other backslash is kept, with a warning. Quoted parts that only a blank
+  separates join, so `"a" "b"` is the name `ab`.
 
 ## Numbers
 
-`expr.c` `operand`. The float letters are each target's `FLT_CHARS`.
+`expr.c` `operand` and `integer_constant`. A number in an expression has one of these forms. None
+of the three targets sets `NUMBERS_WITH_SUFFIX`, so suffix forms such as `0ffh` are not read.
 
-| Form                  | Example                                                    |
-| --------------------- | ---------------------------------------------------------- |
-| decimal               | `12`                                                       |
-| hex                   | `0x1f`, `0X1F`                                             |
-| binary                | `0b101`                                                    |
-| octal                 | `017`                                                      |
-| float                 | `0f1.5`, `0d2e3`, a `0` and a float letter, then the value |
-| local label reference | `1b`, `1f`                                                 |
-| character             | `'a`, `'\n`                                                |
+| Form                   | Text                                                                                                                        | Example                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| decimal                | `1` to `9`, then digits                                                                                                     | `12`                       |
+| octal                  | `0`, then digits `0` to `7`. A `0` followed by `8` or `9` is `0` and junk                                                   | `017`, `0`                 |
+| hex                    | `0x` or `0X`, then hex digits, possibly none (`0x` is 0)                                                                    | `0x1f`                     |
+| hex bignum             | `0x`, then four groups of up to 8 hex digits separated by `_`                                                               | `0x0_0_12345678_9abcdef0`  |
+| binary                 | `0b` or `0B`, then binary digits, the first right after the `b`                                                             | `0b101`                    |
+| integer suffix         | after any integer: `U`, then `L` or `LL`, then `U` if none came before, in any case. The value ignores it                   | `1u`, `0x1ULL`, `1LLU`     |
+| local label reference  | a decimal number or `0`, then `b` or `f`, with no suffix                                                                    | `1b`, `0f`, `12f`          |
+| dollar label reference | a decimal number, then `$`, on AArch64 and AArch32 builds whose environment includes `te-generic.h` (`LOCAL_LABELS_DOLLAR`) | `1$`                       |
+| float                  | `0`, a float letter, then a float body                                                                                      | `0f1.5`, `0d-2e3`, `0dnan` |
 
-`0b` and `0f` followed by no digit are local label references. Suffix forms such as `0ffh` are not
-read, because none of the three targets sets `NUMBERS_WITH_SUFFIX`. The float letters are
-`fFdDxXhHbB` on x86, `rRsSfFdDxXeEpPhHb` on AArch64 and `rRsSfFdDxXeEpPHh` on AArch32.
+The float letters:
+
+- `d`, `D`, `F`, `r`, `e`, `E`, `g` and `G` on every target (`operand` names them).
+- `f`, unless the text reads as a local label reference: `atof_generic` reads nothing or only a
+  sign after it, or stops before `f` or `b`. So `0f` and `0f+` are references, and `0f1.5` and
+  `0f-1` floats.
+- The letters of the target's `FLT_CHARS` that no other case takes: `h`, `H` and `B` on x86, and
+  `R`, `s`, `S`, `p`, `P`, `h` and `H` on AArch64 and AArch32. On x86 `0B` is a float only when no
+  `0` or `1` follows. `b` is never a float letter, and `x` and `X` always start hex.
+
+The float body is read by `atof-generic.c` `atof_generic`, with `EXP_CHARS` `eE` on every target:
+an optional sign, then `nan`, `snan`, `qnan`, `inf` or `infinity` in any case, or digits, an
+optional `.` and digits, and an optional exponent of `e` or `E`, a sign and digits. Every part may
+be empty, so `0d` and `0e+` are 0.
+
+In an expression GNU as reads no float without the `0` and letter. `1.5` is `1` and junk.
+
+### Float directive values
+
+`read.c` `float_cons` and `parse_one_float`. Each value of a floats-form directive (`.float`,
+`.double`, `.single`, `.tfloat`, `.dc.s`, `.dc.d` and the others) is:
+
+1. an optional `0` and any letter, which `parse_one_float` skips, then
+2. `:` and hex digits with `_` anywhere among them, the exact bits (`hex_float`), or
+3. a float body as above, read by the target's `md_atof` (`ieee_md_atof` on x86 and AArch64,
+   `atof_ieee` on AArch32, both through `atof_generic`).
+
+So `.double 0x1.5` is 1.5, and `.float :3f80_0000` is 1.0. No expression is read: `.double 1+2`
+is an error.
+
+## Strings
+
+`read.c` `next_char_of_string`, used by `demand_copy_C_string` and `stringer`, and `app.c` states 5
+and 6.
+
+`"..."` runs to its closing quote. The scrubber copies a line end inside a string, and the reader
+warns ("unterminated string; newline inserted") and goes on, so a string may span lines.
+`TC_STRING_ESCAPES` is 1 on every target:
+
+| Escape                        | Value                                       |
+| ----------------------------- | ------------------------------------------- |
+| `\b` `\f` `\n` `\r` `\t` `\v` | the control character                       |
+| `\\` `\"`                     | the character                               |
+| `\` and 1 to 3 octal digits   | the byte                                    |
+| `\x` or `\X`, then hex digits | the low byte of the value, 0 with no digits |
+| `\` and a line end            | a line feed (the scrubber writes `\n`)      |
+| `\` and any other character   | the character                               |
+
+## Character constants
+
+`app.c` `do_scrub_chars` (`LEX_IS_ONECHAR_QUOTE`) and `process_escape`, and `expr.c` `operand`.
+
+- `'` and one character is the character's value. The scrubber writes it as a decimal number, so
+  the expression reader sees `97` for `'a`.
+- `'\` and a character takes `process_escape`: `b`, `f`, `n`, `r` and `t` give the control
+  character, and any other character itself, so `'\0` is 48 and `'\'` is 39.
+- A closing `'` after the character is optional, and the scrubber drops it.
+- A line end right after `'` is the character, 10, so the statement goes on with the next line.
+- Without scrubbing (`#NO_APP`), `operand` takes the next character, with no escape.
 
 ## Macro call arguments
 

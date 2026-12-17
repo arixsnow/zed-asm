@@ -27,18 +27,19 @@ import {
 } from './lib/keywords/shapes.ts';
 import { Keywords, project, WORK, workDirectory } from './lib/keywords/source.ts';
 import { readYasm } from './lib/keywords/yasm.ts';
+import { type Language, manifest } from './lib/manifest.ts';
 
 const KEYWORDS_HEADER = join(ROOT, 'tree-sitter', 'common', 'keywords.h');
 
 const { gas } = createRequire(import.meta.url)('../tree-sitter/common/lexical.js') as {
-    gas: { identifier: RegExp };
+    gas: (language: Pick<Language, 'dialect' | 'archs'>) => { identifier: RegExp };
 };
 
-export function unlexed(names: Keywords, identifier: RegExp): Keywords {
-    const whole = new RegExp(`^(?:${identifier.source})$`);
+export function unlexed(names: Keywords, identifiers: RegExp[]): Keywords {
+    const wholes = identifiers.map((identifier) => new RegExp(`^(?:${identifier.source})$`));
     const kept = new Keywords();
     for (const [name, flags] of names.entries()) {
-        if (!whole.test(name)) {
+        if (!wholes.some((whole) => whole.test(name))) {
             kept.add(name, ...flags);
         }
     }
@@ -127,8 +128,6 @@ function main(args: string[]): number {
                 binutils.x86Prefixes,
                 llvm.x86Instructions,
                 llvm.x86Prefixes,
-                yasm.gas.instructions,
-                yasm.gas.prefixes,
             ),
             role: flagsRole(union(binutils.x86FlagsInstructions, llvm.x86FlagsInstructions)),
         },
@@ -184,9 +183,9 @@ function main(args: string[]): number {
         },
         {
             name: 'ASM_X86_GAS_REGISTERS',
-            ...registers([binutils.x86Registers, llvm.x86Registers, yasm.x86Registers]),
+            ...registers([binutils.x86Registers, llvm.x86Registers]),
         },
-        { name: 'ASM_X86_NASM_REGISTERS', ...registers([nasm.registers]) },
+        { name: 'ASM_X86_NASM_REGISTERS', ...registers([nasm.registers, yasm.x86Registers]) },
         {
             name: 'ASM_X86_GAS_PREFIXES',
             keywords: prefixes([
@@ -196,13 +195,15 @@ function main(args: string[]): number {
                     braced: llvm.x86PseudoPrefixes,
                     intel: llvm.x86IntelPrefixes,
                 },
-                { plain: yasm.gas.prefixes },
             ]),
             flagged: true,
         },
         {
             name: 'ASM_X86_NASM_PREFIXES',
-            keywords: prefixes([{ plain: nasm.prefixes, braced: nasm.pseudoPrefixes }]),
+            keywords: prefixes([
+                { plain: nasm.prefixes, braced: nasm.pseudoPrefixes },
+                { plain: yasm.nasm.prefixes },
+            ]),
             flagged: true,
         },
         {
@@ -245,6 +246,11 @@ function main(args: string[]): number {
             flagged: true,
         },
         {
+            name: 'ASM_X86_GAS_AT_SPECIFIERS',
+            keywords: caseNames([binutils.x86AtSpecifiers, llvm.x86AtSpecifiers]),
+            flagged: true,
+        },
+        {
             name: 'ASM_AARCH64_GNU_CONDITIONS',
             keywords: caseNames([binutils.aarch64Conditions, llvm.aarch64Conditions]),
             flagged: true,
@@ -277,7 +283,9 @@ function main(args: string[]): number {
             name: 'ASM_GNU_MACHO_SECTION_TYPES',
             keywords: unlexed(
                 caseNames([binutils.machoSectionTypes, llvm.machoSectionTypes]),
-                gas.identifier,
+                manifest.languages.filter(({ syntax }) => syntax === 'gas').map((language) =>
+                    gas(language).identifier
+                ),
             ),
             flagged: true,
         },

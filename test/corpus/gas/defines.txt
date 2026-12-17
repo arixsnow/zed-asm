@@ -91,3 +91,37 @@ Conditions of #if and #elif are nodes of their own
     argument: (preproc_argument))
   (preproc_line
     directive: (preproc_directive)))
+
+================================================================================
+A define body goes on across joins around block comments
+================================================================================
+
+#define C(a) \
+	/* c */ \
+	ldr r0, =X_##a ; \
+	nop
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (preproc_define
+    directive: (preproc_directive)
+    name: (identifier)
+    parameters: (preproc_params
+      (identifier))
+    (preproc_comment)
+    value: (preproc_argument)))
+
+================================================================================
+A define value of a lone slash
+================================================================================
+
+#define X /
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (preproc_define
+    directive: (preproc_directive)
+    name: (identifier)
+    value: (preproc_argument)))

@@ -148,25 +148,29 @@ because tree-sitter gives a wasm grammar only a few C library functions.
 
 ## Numbers
 
-The scanner reads every number token. In GNU syntax these are `integer`, `float`, `numeric_label`
-and `_dot_float`, a float that starts with `.` (`.5`). In NASM they are `integer`, `float` and
-`_digit_name`, a `$` and a digit followed by name characters (`$1x`). `lexical.js` holds their
-forms as regular expressions, one row per token with its precedence. `bun run build` compiles the
-rows of a syntax into one DFA in `tree-sitter/common/numbers.h`, with a section for the GNU-syntax
-languages, one for ARM (Apple), whose integers take clang's suffixes, and one for NASM. A table maps
+The scanner reads every number token. In GNU syntax these are `integer`, `float`, `numeric_label`,
+`_dot_float`, a float that starts with `.` (`.5`), and the two float-directive values,
+`_prefixed_float` (GNU as's `0` and a letter, or `:` and hex digits) and `_float_literal` (the rest,
+`inf` and `nan` included). In NASM they are `integer`, `float` and `_digit_name`, a `$` and a digit
+followed by name characters (`$1x`). `lexical.js` holds their forms as regular expressions, one row
+per token, built for each language from its dialect and architectures. `bun run build` compiles the
+rows of each language into one DFA in `tree-sitter/common/numbers.h`, and languages with the same
+tables share a section. A table maps
 each ASCII character to a class and each state and class to the next state, and names the token
 each state ends. A number costs one lookup per character. The build reads a subset of regular
 expressions (classes, groups, `|`, `?`, `*`, `+` and `{m,n}`, all in ASCII) and stops on anything
 else.
 
 The tables decide as tree-sitter's generated lexer does. The longest match wins. Once a token has
-ended, a transition that only tokens of lower precedence take is cut. `_dot_float` (precedence 1)
-ends `.5x` after `.5`, and `integer` ends `$1x` after `$1`, where `_digit_name` (precedence -1)
-would go on. Of two tokens that end at the same length, the higher precedence wins, then the
-earlier row. A row may name a rival, a grammar token without precedence that is valid wherever the
-row's token is. `_dot_identifier`, the GNU dot name, is the rival of `_dot_float`. When the rival
-ends last, the scanner returns no token and tree-sitter's lexer reads the name, so `.5e` is a
-symbol.
+ended, a transition that only tokens of lower precedence take is cut. `integer` ends `$1x` after
+`$1`, where `_digit_name` (precedence -1) would go on. Of two tokens that end at the same length,
+the higher precedence wins, then the earlier row. A row may name a rival, a grammar token without
+precedence that is valid wherever the row's token is. `_dot_identifier`, the GNU dot name, is the
+rival of `_dot_float`, and `identifier` the rival of `_float_literal`. When the rival ends last, the
+scanner returns no token and tree-sitter's lexer reads the name, so `.5x` and `info` are symbols,
+while `.5e` and `inf` are floats, as clang reads them. A rival starts only on a character its row
+can start with, so a name that no number could begin never starts a number read, and reading stays
+linear in error recovery, where every token is valid.
 
 A join inside a number is invisible. The reader steps over a join before any character but the
 first, so `0x1\`, newline, `f` is `0x1f`, and `.0\`, newline, `L` reads as `.0L` does.
@@ -292,19 +296,22 @@ parsers needs no upstream source. Each table is an X-macro named `ASM_<scope>_<k
 an architecture with an `ASM_<scope>_KEYWORDS` setting in `scanner.h`, or `GNU` for the tables every
 GNU-syntax language reads.
 
-| Tables                                                                 | Read from                         |
-| ---------------------------------------------------------------------- | --------------------------------- |
-| `ASM_X86_GAS_INSTRUCTIONS`, `_REGISTERS`, `_PREFIXES`                  | binutils, LLVM, yasm's GAS parser |
-| `ASM_X86_GAS_DIRECTIVES`                                               | binutils, LLVM                    |
-| `ASM_X86_GAS_OPERAND_WORDS`, `_DECORATORS`, `_DEFAULT_FLAGS`           | binutils, LLVM                    |
-| `ASM_X86_GAS_ENCODING_SUFFIXES`, `_SYNTAX_WORDS`                       | binutils, LLVM                    |
-| `ASM_X86_NASM_INSTRUCTIONS`, `_DIRECTIVES`                             | nasm, yasm's NASM parser          |
-| `ASM_X86_NASM_REGISTERS`, `_PREFIXES`, `_OPERAND_WORDS`, `_DECORATORS` | nasm                              |
-| `ASM_X86_NASM_DEFAULT_FLAGS`, `_LIST_WORDS`                            | nasm                              |
-| `ASM_AARCH64_GNU_*`, `ASM_AARCH32_*`                                   | binutils, LLVM                    |
-| `ASM_AARCH64_APPLE_*`                                                  | LLVM                              |
-| `ASM_GNU_MACHO_SECTION_TYPES`                                          | binutils, LLVM                    |
-| `ASM_GNU_CPP_DIRECTIVES`                                               | clang                             |
+| Tables                                                       | Read from                   |
+| ------------------------------------------------------------ | --------------------------- |
+| `ASM_X86_GAS_INSTRUCTIONS`, `_REGISTERS`, `_PREFIXES`        | binutils, LLVM              |
+| `ASM_X86_GAS_DIRECTIVES`                                     | binutils, LLVM              |
+| `ASM_X86_GAS_OPERAND_WORDS`, `_DECORATORS`, `_DEFAULT_FLAGS` | binutils, LLVM              |
+| `ASM_X86_GAS_ENCODING_SUFFIXES`, `_SYNTAX_WORDS`             | binutils, LLVM              |
+| `ASM_X86_NASM_INSTRUCTIONS`, `_DIRECTIVES`                   | nasm, yasm's NASM parser    |
+| `ASM_X86_NASM_REGISTERS`                                     | nasm, yasm's register table |
+| `ASM_X86_NASM_PREFIXES`                                      | nasm, yasm's NASM parser    |
+| `ASM_X86_NASM_OPERAND_WORDS`, `_DECORATORS`                  | nasm                        |
+| `ASM_X86_NASM_DEFAULT_FLAGS`, `_LIST_WORDS`                  | nasm                        |
+| `ASM_AARCH64_GNU_*`, `ASM_AARCH32_*`                         | binutils, LLVM              |
+| `ASM_AARCH64_APPLE_*`                                        | LLVM                        |
+| `ASM_GNU_MACHO_SECTION_TYPES`                                | binutils, LLVM              |
+| `ASM_X86_GAS_AT_SPECIFIERS`                                  | binutils, LLVM              |
+| `ASM_GNU_CPP_DIRECTIVES`                                     | clang                       |
 
 Each language reads these tables:
 

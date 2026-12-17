@@ -15,7 +15,6 @@ export interface YasmParserWords {
 
 export interface YasmTables {
     nasm: YasmParserWords & { directives: Keywords };
-    gas: YasmParserWords;
     x86Registers: Keywords;
 }
 
@@ -168,7 +167,6 @@ export function readYasm(yasm: Project): YasmTables {
             ...readGperf(join(work, 'x86insn_nasm.gperf')),
             directives: nasmDirectives(yasm, parserDirectives(yasm)),
         },
-        gas: readGperf(join(work, 'x86insn_gas.gperf')),
         x86Registers: x86Registers(yasm),
     };
 }

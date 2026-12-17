@@ -244,6 +244,13 @@ const EXTERNALS = [
     'numeric_label',
     '_dot_float',
     '_digit_name',
+    '_prefixed_float',
+    '_float_literal',
+    '_specified_symbol',
+    '_hash_type',
+    'escape_sequence',
+    '_marker_rest',
+    '_flags_rest',
     ...STATEMENT_KEYWORDS,
     ...INSTRUCTION_TOKENS,
     '_macro_name',
@@ -319,7 +326,7 @@ module.exports = function defineGrammar(grammarName, catalog = languages) {
         syntax: language.syntax,
         archs: language.archs,
         dialect: language.dialect,
-        lexical: lexical[language.syntax],
+        lexical: lexical[language.syntax](language),
         symbols: symbols[language.dialect],
     };
     const rules = {};

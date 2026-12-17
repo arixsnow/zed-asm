@@ -16,7 +16,10 @@ libcpp `lex.cc` `_cpp_clean_line`, clang `Lexer.cpp` `getEscapedNewLineSize`.
 
 libcpp `lex.cc` `_cpp_lex_direct`, clang `Lexer.cpp` `LexTokenInternal`.
 
-- `/*` to `*/` is a comment, across lines.
+- `/*` to `*/` is a comment, across lines. A `/*` without its `*/` runs to the end of the file and
+  is an error: libcpp `_cpp_skip_block_comment` returns at the end of the buffer and
+  `_cpp_lex_direct` reports "unterminated comment", clang `Lexer.cpp` `SkipBlockComment` reports
+  `err_unterminated_block_comment`.
 - `//` to the line end is a comment.
 - The assembler's own comment characters (`#`, `@`, `;`) mean nothing to the preprocessor. A `'`
   or `"` without its closing quote is no error in assembler mode, so `'a` passes through.
@@ -34,9 +37,12 @@ libcpp `directives.cc` `_cpp_handle_directive`, clang `PPDirectives.cpp` `Handle
 
 ## Names
 
-clang `Lexer.cpp` `isAllowedIDChar`. In assembler mode, names are ASCII letters, digits, `_` and
-`$`. Bytes from 128 up are not name characters. libcpp takes `$` in names by default
-(`dollars_in_ident`).
+clang `Lexer.cpp` `isAsciiIdentifierStart`, `isAsciiIdentifierContinue` and `isAllowedIDChar`,
+and libcpp `lex.cc` `forms_identifier_p`. In assembler mode a name starts with an ASCII letter or
+`_` and goes on with these and digits. `$` is no name character there: clang's `DollarIdents`
+defaults to off with `-x assembler-with-cpp` (`Options.td`, `!asm_preprocessor`), and GCC's
+`-lang-asm` turns `dollars_in_ident` off (`c-opts.cc`). Bytes from 128 up are not name characters
+either, so `.`, `?`, `@` and `$` end a name.
 
 ## Macro calls
 

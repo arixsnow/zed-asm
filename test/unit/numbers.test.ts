@@ -3,14 +3,13 @@
 import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { ROOT } from '../../scripts/lib/files.ts';
 import { run } from '../../scripts/lib/grammars.ts';
 import { manifest } from '../../scripts/lib/manifest.ts';
 import {
-    type NumberOptions,
+    languageNumbers,
     type NumberRow,
     type NumberTables,
     numberTables,
@@ -19,10 +18,15 @@ import {
 import { assertThrowsIncluding } from '../lib/assert.ts';
 
 const SCANNER = readFileSync(join(ROOT, 'tree-sitter', 'common', 'scanner.h'), 'utf8');
-const lexical = createRequire(import.meta.url)('../../tree-sitter/common/lexical.js') as Record<
-    'gas' | 'nasm',
-    { numbers: (options: NumberOptions) => NumberRow[] }
->;
+const GNU_ROWS = numbersOf('AUTO');
+
+function numbersOf(dialect: string): NumberRow[] {
+    const language = manifest.languages.find((candidate) => candidate.dialect === dialect);
+    if (language === undefined) {
+        throw new Error(`no language for ${dialect}`);
+    }
+    return languageNumbers(language);
+}
 const ALPHABET = [...'0178bdefhlopqtuxyBEFLUX._+-$#'];
 const RANDOM_CASES = 20000;
 const RANDOM_LENGTH = 9;
@@ -75,11 +79,10 @@ function regexMatch(form: string, text: string): number {
 }
 
 test('each number token alone takes the longest text its form matches as a RegExp', () => {
-    const sets: [string, NumberRow[]][] = [
-        ['gas', lexical.gas.numbers({ clangIntegers: false })],
-        ['gas clang', lexical.gas.numbers({ clangIntegers: true })],
-        ['nasm', lexical.nasm.numbers({ clangIntegers: false })],
-    ];
+    const sets: [string, NumberRow[]][] = manifest.languages.map((language) => [
+        language.grammar,
+        languageNumbers(language),
+    ]);
     const cases = battery();
     const failures: string[] = [];
     for (const [name, rows] of sets) {
@@ -103,15 +106,16 @@ test('each number token alone takes the longest text its form matches as a RegEx
 });
 
 test('a token with a rival yields to it only where the rival outlasts every completed token', () => {
-    const tables = numberTables(lexical.gas.numbers({ clangIntegers: false }), SCANNER);
+    const tables = numberTables(GNU_ROWS, SCANNER);
     const dot = tables.tokens.indexOf('DOT_FLOAT');
     const rival = tables.tokens.length + 1;
     const cases: [string, number, number][] = [
         ['.5', dot + 1, 2],
         ['.5e3', dot + 1, 4],
-        ['.5x', dot + 1, 2],
-        ['.5e', rival, 3],
-        ['.5e+', rival, 3],
+        ['.5x', rival, 3],
+        ['.5e', dot + 1, 3],
+        ['.5e+', dot + 1, 4],
+        ['.5ex', rival, 4],
         ['.5e+1', dot + 1, 5],
         ['.x', rival, 2],
         ['.', 0, 0],
@@ -121,10 +125,17 @@ test('a token with a rival yields to it only where the rival outlasts every comp
     }
 });
 
+test('a rival starts only where its row can start, so a name never starts a number read', () => {
+    const tables = numberTables(GNU_ROWS, SCANNER);
+    const literal = tables.tokens.indexOf('FLOAT_LITERAL');
+    const rival = tables.tokens.length + 1;
+    assert.deepStrictEqual(tableMatch(tables, 1 << literal, 'abc'), [0, 0]);
+    assert.deepStrictEqual(tableMatch(tables, 1 << literal, 'info'), [rival, 4]);
+    assert.deepStrictEqual(tableMatch(tables, 1 << literal, 'inf'), [literal + 1, 3]);
+});
+
 test('a rival is a grammar token without precedence in every grammar of its syntax', () => {
-    const rivals = lexical.gas.numbers({ clangIntegers: false }).flatMap(({ rival }) =>
-        rival === undefined ? [] : [rival.token]
-    );
+    const rivals = GNU_ROWS.flatMap(({ rival }) => rival === undefined ? [] : [rival.token]);
     assert.ok(rivals.length > 0);
     for (const { grammar, syntax } of manifest.languages.filter(({ syntax }) => syntax === 'gas')) {
         const rules = JSON.parse(
@@ -191,13 +202,15 @@ int main(void)
 }
 
 test('a rival is valid in every parse state where its number token is', () => {
-    const rows = lexical.gas.numbers({ clangIntegers: false })
-        .filter((row): row is NumberRow & { rival: { token: string } } => row.rival !== undefined);
-    assert.ok(rows.length > 0);
+    assert.ok(GNU_ROWS.some((row) => row.rival !== undefined));
     const directory = join(ROOT, '.build', 'numbers-rivals');
     mkdirSync(directory, { recursive: true });
     const failures: string[] = [];
-    for (const { grammar } of manifest.languages.filter(({ syntax }) => syntax === 'gas')) {
+    for (const language of manifest.languages.filter(({ syntax }) => syntax === 'gas')) {
+        const { grammar } = language;
+        const rows = languageNumbers(language).filter((row): row is NumberRow & {
+            rival: { token: string };
+        } => row.rival !== undefined);
         for (const row of rows) {
             const source = join(directory, `${grammar}${row.token}.c`);
             const program = join(directory, `${grammar}${row.token}`);
@@ -225,11 +238,7 @@ test('a rival is valid in every parse state where its number token is', () => {
 });
 
 test('no two states of a number table read the same texts to the same ends', () => {
-    const sets = [
-        lexical.gas.numbers({ clangIntegers: false }),
-        lexical.gas.numbers({ clangIntegers: true }),
-        lexical.nasm.numbers({ clangIntegers: false }),
-    ];
+    const sets = manifest.languages.map((language) => languageNumbers(language));
     for (const rows of sets) {
         const { ends, next } = numberTables(rows, SCANNER);
         const apart = ends.map((left) => ends.map((right) => left !== right));
@@ -257,8 +266,8 @@ test('no two states of a number table read the same texts to the same ends', () 
 });
 
 test('the number tables start nowhere when no number token is valid', () => {
-    for (const syntax of ['gas', 'nasm'] as const) {
-        const tables = numberTables(lexical[syntax].numbers({ clangIntegers: false }), SCANNER);
+    for (const language of manifest.languages) {
+        const tables = numberTables(languageNumbers(language), SCANNER);
         assert.deepStrictEqual(tables.starts[0], 0);
         assert.ok(tables.next[0].every((state) => state === 0));
         assert.deepStrictEqual(tables.ends[0], 0);

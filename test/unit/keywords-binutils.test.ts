@@ -25,6 +25,7 @@ import {
     shellCaseArms,
     targetKinds,
     unescapeC,
+    x86AtSpecifiers,
     x86Decorators,
     x86DefaultFlags,
     x86EncodingSuffixes,
@@ -418,6 +419,46 @@ parse_half (char **str)
                     '  if (strncasecmp (p, ":upper16:", 9) == 0)\n    return 2;',
                 to: '',
                 stops: 'parse_half reads no relocation',
+            },
+        ],
+    },
+    {
+        name: 'x86AtSpecifiers',
+        read: x86AtSpecifiers,
+        files: {
+            [TC_I386]: `
+static const struct
+{
+  const char *str;
+  int len;
+} gotrel[] =
+{
+#ifndef TE_PE
+    { STRING_COMMA_LEN ("PLT"),      { BFD_RELOC_386_PLT32, 0 } },
+#else
+    { STRING_COMMA_LEN ("SECREL32"), { BFD_RELOC_32_SECREL, 0 } },
+#endif
+};
+static char *lex_got (void)
+{
+  if (strncasecmp (cp + 1, gotrel[j].str, len) == 0)
+    return 0;
+}
+`,
+        },
+        expected: [['plt', []], ['secrel32', []]],
+        breakages: [
+            {
+                file: TC_I386,
+                from: 'strncasecmp (cp + 1',
+                to: 'strncmp (cp + 1',
+                stops: 'lex_got no longer reads a specifier in any case',
+            },
+            {
+                file: TC_I386,
+                from: 'gotrel[] =',
+                to: 'other[] =',
+                stops: 'no gotrel table',
             },
         ],
     },

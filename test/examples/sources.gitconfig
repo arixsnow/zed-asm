@@ -59,3 +59,10 @@
     source = glibc
     guard = __svml_*_typedef
     verified = fcc57fe96f8f27a84f7493d9540a4268b187d67f
+
+[expect "linux arm aes-neonbs .error"]
+    source = linux
+    file = arch/arm/crypto/aes-neonbs-core.S
+    row = 63
+    reason = .error takes a quoted string (GNU as s_errwarn, clang parseEscapedString), and this one sits in a macro branch that runs only on misuse
+    verified = 067c5c24cef23d913b67eaaf71ae67e7169a6620

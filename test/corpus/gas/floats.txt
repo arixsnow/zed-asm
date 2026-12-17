@@ -16,24 +16,6 @@ Decimal floats
     argument: (float)
     argument: (unary_expression
       argument: (float))
-    argument: (identifier)))
-
-================================================================================
-GNU prefixed floats and hexadecimal floats
-================================================================================
-
-    .float 0f1.5, 0d1.5e3, 0f+1.5, 0f1, 0x1.5, 0x1.8p0
-
---------------------------------------------------------------------------------
-
-(source_file
-  (directive
-    name: (directive_name)
-    argument: (float)
-    argument: (float)
-    argument: (float)
-    argument: (float)
-    argument: (float)
     argument: (float)))
 
 ================================================================================
@@ -74,3 +56,70 @@ A dot float is a float where the assembler reads floats, a symbol elsewhere
     argument: (identifier)
     argument: (identifier)
     argument: (float)))
+
+================================================================================
+A float directive value is an integer, a float, inf or nan, signed or not
+================================================================================
+
+.double 2, -inf, +nan, NAN, 017, 0x1.8p3
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (float)
+    argument: (unary_expression
+      argument: (float))
+    argument: (unary_expression
+      argument: (float))
+    argument: (float)
+    argument: (float)
+    argument: (float)))
+
+================================================================================
+clang floats in an expression, the exponent digits optional
+================================================================================
+
+x = 1.5 + 1e + 0x1p3
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    name: (identifier)
+    value: (binary_expression
+      left: (binary_expression
+        left: (float)
+        right: (float))
+      right: (float))))
+
+================================================================================
+Local label references after any integer form clang reads
+================================================================================
+
+.long 1b, 0f, 01b, 0b1b, 1ub
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (numeric_label)
+    argument: (numeric_label)
+    argument: (numeric_label)
+    argument: (numeric_label)
+    argument: (numeric_label)))
+
+================================================================================
+A question mark continues a name
+================================================================================
+
+.long a?b
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    name: (directive_name)
+    argument: (identifier)))

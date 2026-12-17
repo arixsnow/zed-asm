@@ -265,7 +265,10 @@ The words come from upstream:
 
 A condition reads as one only in a condition slot ([Where a word is a
 register](#where-a-word-is-a-register)). A shift word reads as one only before its amount (`lsl #2`,
-`lsl r1`), which both assemblers require, so `mov x0, lsl` loads the symbol `lsl`. An extend word
+`lsl r1`), which both assemblers require, so `mov x0, lsl` loads the symbol `lsl`. A name or a macro
+argument followed by such an amount is a shift whose operator is that name, because a cpp `#define`
+or a macro argument may stand for the shift word (`r3, PULL #\pull`, `r14, \rnd #1`,
+[cpp.md](sources/cpp.md#macro-calls)). An extend word
 reads with or without its amount (`uxtw`, `uxtw #2`). A word that is an extend in one architecture
 of a language and a shift in another (`uxtw` in AArch64 and AArch32) reads as an extend.
 
